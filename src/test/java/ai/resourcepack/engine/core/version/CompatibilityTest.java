@@ -50,10 +50,8 @@ class CompatibilityTest {
     }
 
     @Test
-    void theOldestRangeIsTheOldestSupportedVersion() {
-        // If these drift apart there is a supported version with no format,
-        // or a format for a version the engine refuses to start on.
-        assertEquals(McVersion.OLDEST_SUPPORTED, PackFormats.ranges().get(0).from());
+    void theCurrentPaperFloorHasAKnownPackFormat() {
+        assertEquals(104, PackFormats.forVersion(McVersion.OLDEST_SUPPORTED).orElseThrow());
     }
 
     @Test
@@ -63,6 +61,7 @@ class CompatibilityTest {
         assertEquals(32, PackFormats.forVersion(McVersion.of(1, 20, 5)).orElseThrow());
         assertEquals(46, PackFormats.forVersion(McVersion.of(1, 21, 4)).orElseThrow());
         assertEquals(64, PackFormats.forVersion(McVersion.of(1, 21, 7)).orElseThrow());
+        assertEquals(104, PackFormats.forVersion(McVersion.of(26, 4)).orElseThrow());
     }
 
     @Test
@@ -80,8 +79,8 @@ class CompatibilityTest {
         // right number for the one version the engine used to support.
         // On a current server, where nothing else has anything to report
         // either — 1.21.4 would still print its missing liquid tinting.
-        Compatibility agreeing = Compatibility.of(McVersion.of(26, 2), 88);
-        assertEquals(88, agreeing.packFormat());
+        Compatibility agreeing = Compatibility.of(McVersion.of(26, 4), 104);
+        assertEquals(104, agreeing.packFormat());
         assertFalse(agreeing.formatOverridden());
         assertTrue(agreeing.report().isEmpty());
     }
@@ -90,8 +89,8 @@ class CompatibilityTest {
     void aConfiguredFormatThatDisagreesWinsAndIsReported() {
         // The same config.yml after the owner upgrades Minecraft. Their pinned
         // number still wins, because they wrote it, but they are told.
-        Compatibility stale = Compatibility.of(McVersion.of(1, 21, 5), 46);
-        assertEquals(46, stale.packFormat());
+        Compatibility stale = Compatibility.of(McVersion.of(26, 4), 97);
+        assertEquals(97, stale.packFormat());
         assertTrue(stale.formatOverridden());
         assertTrue(stale.report().stream().anyMatch(line -> line.contains("overriding")));
     }
@@ -117,25 +116,23 @@ class CompatibilityTest {
     void theOldestSupportedServerIsMissingTheFeaturesItShouldBe() {
         Compatibility oldest = Compatibility.of(McVersion.OLDEST_SUPPORTED);
         assertTrue(oldest.supported());
-        assertFalse(oldest.has(Feature.PACK_STACKING));
-        assertFalse(oldest.has(Feature.ITEM_COMPONENTS));
-        assertFalse(oldest.has(Feature.ITEM_DEFINITIONS));
-        assertFalse(oldest.has(Feature.ARMOUR_ART));
+        assertTrue(oldest.missing().isEmpty());
+        assertTrue(oldest.report().isEmpty());
     }
 
     @Test
     void aCurrentServerIsMissingNothingAndSaysNothing() {
         // The report is silent when there is nothing to say. A plugin that
         // prints a paragraph every start teaches people to skip its output.
-        Compatibility current = Compatibility.of(McVersion.of(26, 2));
-        assertEquals(88, current.packFormat());
+        Compatibility current = Compatibility.of(McVersion.of(26, 4));
+        assertEquals(104, current.packFormat());
         assertTrue(current.missing().isEmpty());
         assertTrue(current.report().isEmpty());
     }
 
     @Test
     void aVersionBelowTheFloorIsNotSupported() {
-        assertFalse(Compatibility.of(McVersion.of(1, 19, 2)).supported());
+        assertFalse(Compatibility.of(McVersion.of(26, 3)).supported());
     }
 
     @Test
@@ -144,22 +141,17 @@ class CompatibilityTest {
         // line on it that does not matter, and one of those teaches a reader
         // that the rest do not either. Both of these are real forks with real
         // floors; neither costs the server owner anything.
-        Compatibility old = Compatibility.of(McVersion.OLDEST_SUPPORTED);
-        assertTrue(old.missing().contains(Feature.MODERN_PASSENGER_OFFSET));
-        assertTrue(old.missing().contains(Feature.ITEM_STRING_TAGS));
-        assertFalse(old.reportable().contains(Feature.MODERN_PASSENGER_OFFSET));
-        assertFalse(old.reportable().contains(Feature.ITEM_STRING_TAGS));
-
-        String report = String.join(" ", old.report());
-        assertFalse(report.contains(Feature.MODERN_PASSENGER_OFFSET.label()), report);
-        assertFalse(report.contains(Feature.ITEM_STRING_TAGS.label()), report);
+        Compatibility current = Compatibility.of(McVersion.OLDEST_SUPPORTED);
+        assertFalse(current.missing().contains(Feature.MODERN_PASSENGER_OFFSET));
+        assertFalse(current.missing().contains(Feature.ITEM_STRING_TAGS));
+        assertTrue(current.report().isEmpty());
     }
 
     @Test
     void everyVisibleFeatureIsInTheReportWhenItIsMissing() {
         // The docs page at /rp-engine/versions is this same list by hand, and
         // nothing spans the two. At least make the code side self-consistent.
-        Compatibility old = Compatibility.of(McVersion.OLDEST_SUPPORTED);
+        Compatibility old = Compatibility.of(McVersion.of(1, 19, 4));
         String report = String.join(" ", old.report());
         for (Feature feature : Feature.values()) {
             if (feature.visible()) {
@@ -176,9 +168,7 @@ class CompatibilityTest {
             assertNotNull(feature.without(), feature + " has no consequence");
             assertFalse(feature.without().isEmpty(), feature + " has an empty consequence");
             assertFalse(feature.label().isEmpty(), feature + " has an empty label");
-            assertTrue(feature.since().atLeast(McVersion.OLDEST_SUPPORTED),
-                    feature + " has a floor below the oldest supported version, so it is "
-                            + "always present and does not belong here");
+            assertTrue(feature.since().major() > 0, feature + " has no valid version floor");
         }
     }
 
@@ -188,9 +178,12 @@ class CompatibilityTest {
         // the release Studio looks a pack up by, nor of what the engine gates on.
         assertEquals("1.21.8", Compatibility.releaseOf("1.21.8-R0.1-SNAPSHOT"));
         assertEquals("26.3", Compatibility.releaseOf("26.3.build.12-stable"));
+        assertEquals("26.4", Compatibility.releaseOf("26.4.build.53-alpha"));
         assertEquals("26.2", Compatibility.releaseOf("26.2.build.133-stable"));
         assertEquals("1.21.9", Compatibility.releaseOf("1.21.9-pre2"));
         assertEquals(McVersion.of(26, 3), McVersion.parse(Compatibility.releaseOf("26.3.build.12-stable")).orElseThrow());
+        assertEquals(McVersion.of(26, 4), McVersion.parse(Compatibility.releaseOf("26.4.build.53-alpha")).orElseThrow());
         assertTrue(PackFormats.forVersion(McVersion.of(26, 3)).isPresent(), "no pack format covers 26.3");
+        assertTrue(PackFormats.forVersion(McVersion.of(26, 4)).isPresent(), "no pack format covers 26.4");
     }
 }

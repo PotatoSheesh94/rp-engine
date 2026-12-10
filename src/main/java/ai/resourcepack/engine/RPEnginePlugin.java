@@ -2728,12 +2728,14 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
      * through and nothing else, so a link to the game port reaches the proxy.
      */
     private boolean behindProxy() {
-        try {
-            if (getServer().spigot().getConfig().getBoolean("settings.bungeecord", false)) {
-                return true;
-            }
-        } catch (RuntimeException ignored) {
-            // No spigot.yml to ask.
+        // Paper no longer exposes Spigot's configuration wrapper. Read the
+        // legacy forwarding flag from the server's spigot.yml directly.
+        java.nio.file.Path serverRoot = getDataFolder().toPath().toAbsolutePath()
+                .getParent().getParent();
+        java.io.File spigot = serverRoot.resolve("spigot.yml").toFile();
+        if (spigot.isFile() && org.bukkit.configuration.file.YamlConfiguration
+                .loadConfiguration(spigot).getBoolean("settings.bungeecord", false)) {
+            return true;
         }
         java.io.File paper = new java.io.File(getServer().getWorldContainer(), "config/paper-global.yml");
         return paper.isFile() && org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(paper)

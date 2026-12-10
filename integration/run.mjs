@@ -147,7 +147,7 @@ async function prepare(paperJar) {
     "view-distance=4",
     "simulation-distance=4",
     "spawn-protection=0",
-    "level-type=minecraft\\:normal",
+    "level-type=minecraft\\:flat",
     "allow-nether=false",
     "generate-structures=false",
     "sync-chunk-writes=false",

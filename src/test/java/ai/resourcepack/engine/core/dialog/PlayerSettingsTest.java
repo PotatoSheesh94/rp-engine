@@ -6,12 +6,11 @@ import ai.resourcepack.engine.api.DialogInfo;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.persistence.PersistentDataContainer;
-import org.bukkit.plugin.Plugin;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockbukkit.mockbukkit.MockBukkit;
 import ai.resourcepack.engine.test.PaperTestServer;
 
-import java.lang.reflect.Proxy;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -64,14 +63,6 @@ class PlayerSettingsTest {
                 default -> null;
             });
 
-    private static final Plugin PLUGIN = (Plugin) Proxy.newProxyInstance(Plugin.class.getClassLoader(),
-            new Class<?>[]{Plugin.class}, (proxy, method, args) -> switch (method.getName()) {
-                case "getName", "toString" -> "RPEngine";
-                case "hashCode" -> 1;
-                case "equals" -> proxy == args[0];
-                default -> null;
-            });
-
     /** A piece only a player of level 30 sees, and one only a player with mode b sees. */
     private static final String VAULT_JSON = "{\"type\":\"minecraft:notice\",\"body\":{\"text\":\"\",\"extra\":["
             + "{\"text\":\"\",\"insertion\":\"rp:if:{level} >= 30\",\"extra\":[{\"text\":\"SECRET\"},{\"text\":\"\"}]},"
@@ -80,7 +71,7 @@ class PlayerSettingsTest {
 
     private DialogsImpl dialogs() {
         DialogsImpl dialogs = new DialogsImpl(new DialogDatapack(Logger.getAnonymousLogger(), Map.of(), x -> false),
-                false, new DialogVariables(PLUGIN), null);
+                false, new DialogVariables(MockBukkit.createMockPlugin("RPEngineTest" + UUID.randomUUID().toString().replace("-", ""))), null);
         Map<ContentId, DialogInfo> catalogue = new LinkedHashMap<>();
         catalogue.put(VAULT, DialogInfo.authored(VAULT, VAULT_JSON, "vault", Map.of("mode", List.of("a", "b"))));
         catalogue.put(OTHER, DialogInfo.authored(OTHER, "{\"type\":\"minecraft:notice\"}", "other",

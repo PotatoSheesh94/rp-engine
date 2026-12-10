@@ -287,18 +287,16 @@ public final class Harness extends JavaPlugin implements Listener {
         check("paint reports the biome it replaced", was.isPresent() && was.get() == originally);
         was.ifPresent(b -> pool.remember(b.getKey().toString()));
 
-        check("the near corner is tinted", world.getBiome(x, y, z) == tint);
-        check("the far corner is tinted", world.getBiome(x + 9, y + 4, z + 9) == tint);
+        check("the near corner is tinted", storedBiome(world, x, y, z) == tint);
+        check("the far corner is tinted", storedBiome(world, x + 9, y + 4, z + 9) == tint);
         note("biome samples near/middle/far: " + world.getBiome(x, y, z).getKey() + " / "
                 + world.getBiome(x + 5, y + 2, z + 5).getKey() + " / "
                 + world.getBiome(x + 9, y + 4, z + 9).getKey()
                 + " (wanted " + (tint == null ? "null" : tint.getKey()) + ")");
-        org.bukkit.ChunkSnapshot biomeSnapshot = world.getChunkAt(x >> 4, z >> 4)
-                .getChunkSnapshot(false, true, false);
         note("stored chunk biomes near/middle/far: "
-                + biomeSnapshot.getBiome(x & 15, y, z & 15).getKey() + " / "
-                + biomeSnapshot.getBiome((x + 5) & 15, y + 2, (z + 5) & 15).getKey() + " / "
-                + biomeSnapshot.getBiome((x + 9) & 15, y + 4, (z + 9) & 15).getKey());
+                + storedBiome(world, x, y, z).getKey() + " / "
+                + storedBiome(world, x + 5, y + 2, z + 5).getKey() + " / "
+                + storedBiome(world, x + 9, y + 4, z + 9).getKey());
         check("the middle is tinted", world.getBiome(x + 5, y + 2, z + 5) == tint);
         check("a cell well outside is untouched", world.getBiome(x + 40, y, z + 40) != tint);
 
@@ -361,7 +359,7 @@ public final class Harness extends JavaPlugin implements Listener {
         check("the place counts as the liquid",
                 liquids.at(world.getBlockAt(x, y + 1, z).getLocation())
                         .map(l -> "testpack:acid".equals(l.id().toString())).orElse(false));
-        check("the water is tinted", tint != null && world.getBiome(x, y + 1, z) == tint);
+        check("the water is tinted", tint != null && storedBiome(world, x, y + 1, z) == tint);
         check("a survival bucket is spent", held.getAmount() == 2);
 
         buckets.place(player, acidBucket, held, world.getBlockAt(x + 1, y, z), BlockFace.UP);
@@ -972,6 +970,16 @@ public final class Harness extends JavaPlugin implements Listener {
         Field found = owner.getClass().getDeclaredField(name);
         found.setAccessible(true);
         return found.get(owner);
+    }
+
+    private static Biome storedBiome(World world, int x, int y, int z) {
+        org.bukkit.ChunkSnapshot snapshot = world.getChunkAt(x >> 4, z >> 4)
+                .getChunkSnapshot(false, true, false);
+        int quartX = Math.floorMod(Math.floorDiv(x, 4), 4);
+        int quartY = Math.floorMod(Math.floorDiv(y, 4), 4);
+        int quartZ = Math.floorMod(Math.floorDiv(z, 4), 4);
+        int sectionY = Math.floorDiv(y, 16) * 16 + quartY;
+        return snapshot.getBiome(quartX, sectionY, quartZ);
     }
 
     private static ContentId id(String written) {

@@ -171,7 +171,8 @@ public final class LiquidBiomes {
         if (world == null || tint.isEmpty()) {
             return Optional.empty();
         }
-        Biome before = world.getBiome(minX, minY, minZ);
+        int sampleY = Math.max(world.getMinHeight(), Math.min(minY, world.getMaxHeight() - 1));
+        Biome before = storedBiome(world, minX, sampleY, minZ);
         forEachCell(world, minX, minY, minZ, maxX, maxY, maxZ, tint.get());
         refresh(world, minX, minZ, maxX, maxZ);
         return Optional.of(before);
@@ -211,10 +212,43 @@ public final class LiquidBiomes {
             for (int z : steps(minZ, maxZ)) {
                 for (int y : steps(Math.max(minY, world.getMinHeight()),
                         Math.min(maxY, world.getMaxHeight() - 1))) {
-                    world.setBiome(x, y, z, biome);
+                    setBiomeCell(world, x, y, z, biome);
                 }
             }
         }
+    }
+
+    /**
+     * Paper 26.4's Bukkit adapters pass block coordinates into the internal
+     * 4x4x4 biome palette APIs without converting them to quart coordinates.
+     * Keep the adjusted position in the same 16-block section, but replace
+     * each section-local block coordinate with its quart-local index.
+     */
+    private static void setBiomeCell(World world, int x, int y, int z, Biome biome) {
+        world.setBiome(paperBiomeCoordinate(x), paperBiomeCoordinate(y),
+                paperBiomeCoordinate(z), biome);
+    }
+
+    private static int paperBiomeCoordinate(int block) {
+        int sectionBase = Math.floorDiv(block, 16) * 16;
+        int quartInSection = Math.floorMod(Math.floorDiv(block, CELL), 4);
+        return sectionBase + quartInSection;
+    }
+
+    /**
+     * Reads the actual biome palette stored in the chunk. The Bukkit
+     * getBiome/ChunkSnapshot adapters also pass block coordinates through to
+     * the quart palette on this Paper version, so supply quart-local X/Z and
+     * section-relative quart Y instead.
+     */
+    private static Biome storedBiome(World world, int x, int y, int z) {
+        org.bukkit.ChunkSnapshot snapshot = world.getChunkAt(x >> 4, z >> 4)
+                .getChunkSnapshot(false, true, false);
+        int quartX = Math.floorMod(Math.floorDiv(x, CELL), 4);
+        int quartY = Math.floorMod(Math.floorDiv(y, CELL), 4);
+        int quartZ = Math.floorMod(Math.floorDiv(z, CELL), 4);
+        int sectionY = Math.floorDiv(y, 16) * 16 + quartY;
+        return snapshot.getBiome(quartX, sectionY, quartZ);
     }
 
     /**

@@ -1332,7 +1332,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
 
         // A random id every thirty seconds and nothing else, so we know how
         // many servers run this. See Heartbeat for exactly what goes.
-        if (getConfig().getBoolean("telemetry.enabled", true)) {
+        if (getConfig().getBoolean("telemetry.enabled", false)) {
             heartbeat = new ai.resourcepack.engine.core.telemetry.Heartbeat(this,
                     getConfig().getString("telemetry.url", "https://studio.resourcepack.ai"));
             heartbeat.start();

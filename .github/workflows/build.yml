@@ -27,6 +27,8 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: false
 
       - name: Run tests and build plugin
         run: ./gradlew --no-daemon clean test build

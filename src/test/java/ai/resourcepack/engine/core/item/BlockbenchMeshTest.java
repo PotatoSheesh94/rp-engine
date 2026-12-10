@@ -46,6 +46,24 @@ class BlockbenchMeshTest {
     }
 
     @Test
+    void resolvesMeshAndNestedGroupTransformsFromInnerToOuter() {
+        String source = """
+                {"groups":[
+                  {"uuid":"root","name":"root","origin":[0,0,0],"rotation":[0,0,90]},
+                  {"uuid":"inner","name":"inner","origin":[1,0,0],"rotation":[0,0,90]}],
+                 "outliner":[{"uuid":"root","children":[{"uuid":"inner","children":["mesh-a"]}]}],
+                 "elements":[{"type":"mesh","uuid":"mesh-a","origin":[1,0,0],"rotation":[0,0,90],
+                   "vertices":{"v":[1,0,0]},
+                   "faces":{"f":{"vertices":["v","v","v"],"uv":{"v":[0,0]}}}}]}
+                """;
+        BlockbenchMesh.Mesh mesh = BlockbenchMesh.read(JsonParser.parseString(source).getAsJsonObject()).get(0);
+        BlockbenchMesh.Vec3 transformed = BlockbenchMesh.transformedVertices(mesh).get("v");
+        assertEquals(1.0, transformed.x(), 1.0e-9);
+        assertEquals(0.0, transformed.y(), 1.0e-9);
+        assertEquals(0.0, transformed.z(), 1.0e-9);
+    }
+
+    @Test
     void acceptsTrianglesAndKeepsFacesWithMoreThanFourCorners() {
         String source = """
                 {"elements":[{"type":"mesh","vertices":{

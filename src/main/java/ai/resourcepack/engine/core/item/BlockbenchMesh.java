@@ -176,6 +176,73 @@ public final class BlockbenchMesh {
         return position == null ? null : new Corner(vertex, position, face.uvs().get(vertex));
     }
 
+    /**
+     * Resolves mesh-local vertices through the mesh origin/rotation and its
+     * nested outliner group rotations. Group transforms are applied from the
+     * innermost group out to the root, matching Blockbench's hierarchy.
+     */
+    public static Map<String, Vec3> transformedVertices(Mesh mesh) {
+        if (mesh == null) return Map.of();
+        Map<String, Vec3> result = new LinkedHashMap<>();
+        Vec3 origin = mesh.origin() == null ? new Vec3(0, 0, 0) : mesh.origin();
+        double[][] own = rotation(mesh.rotation());
+        for (Map.Entry<String, Vec3> entry : mesh.vertices().entrySet()) {
+            Vec3 p = apply(own, entry.getValue());
+            p = add(p, origin);
+            for (int i = mesh.groupPath().size() - 1; i >= 0; i--) {
+                Group group = mesh.groupPath().get(i);
+                Vec3 pivot = group.origin() == null ? new Vec3(0, 0, 0) : group.origin();
+                Vec3 relative = subtract(p, pivot);
+                p = add(apply(rotation(group.rotation()), relative), pivot);
+            }
+            result.put(entry.getKey(), p);
+        }
+        return Collections.unmodifiableMap(result);
+    }
+
+    private static Vec3 add(Vec3 a, Vec3 b) {
+        return new Vec3(a.x() + b.x(), a.y() + b.y(), a.z() + b.z());
+    }
+
+    private static Vec3 subtract(Vec3 a, Vec3 b) {
+        return new Vec3(a.x() - b.x(), a.y() - b.y(), a.z() - b.z());
+    }
+
+    /** Blockbench Euler rotation, composed Z then Y then X. */
+    private static double[][] rotation(Vec3 degrees) {
+        if (degrees == null) return identity();
+        double x = Math.toRadians(degrees.x()), y = Math.toRadians(degrees.y());
+        double z = Math.toRadians(degrees.z());
+        double cx = Math.cos(x), sx = Math.sin(x);
+        double cy = Math.cos(y), sy = Math.sin(y);
+        double cz = Math.cos(z), sz = Math.sin(z);
+        double[][] rx = {{1,0,0},{0,cx,-sx},{0,sx,cx}};
+        double[][] ry = {{cy,0,sy},{0,1,0},{-sy,0,cy}};
+        double[][] rz = {{cz,-sz,0},{sz,cz,0},{0,0,1}};
+        return multiply(rz, multiply(ry, rx));
+    }
+
+    private static Vec3 apply(double[][] matrix, Vec3 point) {
+        return new Vec3(
+                matrix[0][0] * point.x() + matrix[0][1] * point.y() + matrix[0][2] * point.z(),
+                matrix[1][0] * point.x() + matrix[1][1] * point.y() + matrix[1][2] * point.z(),
+                matrix[2][0] * point.x() + matrix[2][1] * point.y() + matrix[2][2] * point.z());
+    }
+
+    private static double[][] identity() {
+        return new double[][]{{1,0,0},{0,1,0},{0,0,1}};
+    }
+
+    private static double[][] multiply(double[][] a, double[][] b) {
+        double[][] result = new double[3][3];
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 3; col++) {
+                for (int k = 0; k < 3; k++) result[row][col] += a[row][k] * b[k][col];
+            }
+        }
+        return result;
+    }
+
     /** Returns every valid mesh element in source order. Cubes are untouched. */
     public static List<Mesh> read(JsonObject project) {
         if (project == null) return List.of();

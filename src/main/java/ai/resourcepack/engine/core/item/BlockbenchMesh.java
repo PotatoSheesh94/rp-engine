@@ -312,6 +312,10 @@ public final class BlockbenchMesh {
             String uuid = string(group, "uuid");
             if (uuid != null) source.put(uuid, group);
         }
+        // Before Blockbench 5.0, group names, pivots and rotations lived inline
+        // in the outliner. Newer projects keep only UUID references there and
+        // put the group records in the top-level groups array.
+        collectInlineGroups(array(project, "outliner"), source);
         Map<String, String> parents = new LinkedHashMap<>();
         collectGroups(array(project, "outliner"), null, source, parents);
         Map<String, Group> result = new LinkedHashMap<>();
@@ -321,6 +325,18 @@ public final class BlockbenchMesh {
                     parents.get(entry.getKey()), vec3(group.get("origin")), vec3(group.get("rotation"))));
         }
         return result;
+    }
+
+    private static void collectInlineGroups(JsonArray nodes, Map<String, JsonObject> groups) {
+        for (JsonElement raw : nodes) {
+            if (raw == null || !raw.isJsonObject()) continue;
+            JsonObject node = raw.getAsJsonObject();
+            String uuid = string(node, "uuid");
+            if (uuid != null && node.has("name")) {
+                groups.putIfAbsent(uuid, node);
+            }
+            collectInlineGroups(array(node, "children"), groups);
+        }
     }
 
     private static void collectGroups(JsonArray nodes, String parent, Map<String, JsonObject> groups,

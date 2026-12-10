@@ -46,6 +46,26 @@ class BlockbenchMeshTest {
     }
 
     @Test
+    void readsLegacyInlineOutlinerGroupTransforms() {
+        String source = """
+                {"outliner":[{"name":"legacy-bone","uuid":"legacy-group","origin":[1,0,0],
+                  "rotation":[0,0,90],"children":["mesh-a"]}],
+                 "elements":[{"type":"mesh","uuid":"mesh-a","origin":[0,0,0],"rotation":[0,0,0],
+                   "vertices":{"a":[2,0,0],"b":[3,0,0],"c":[2,1,0]},
+                   "faces":{"f":{"vertices":["a","b","c"],
+                     "uv":{"a":[0,0],"b":[1,0],"c":[0,1]}}}}]}
+                """;
+        BlockbenchMesh.Mesh mesh = BlockbenchMesh.read(JsonParser.parseString(source).getAsJsonObject()).get(0);
+
+        assertEquals(1, mesh.groupPath().size());
+        assertEquals("legacy-bone", mesh.groupPath().get(0).name());
+        BlockbenchMesh.Vec3 transformed = BlockbenchMesh.transformedVertices(mesh).get("a");
+        assertEquals(1.0, transformed.x(), 1.0e-9);
+        assertEquals(1.0, transformed.y(), 1.0e-9);
+        assertEquals(0.0, transformed.z(), 1.0e-9);
+    }
+
+    @Test
     void resolvesMeshAndNestedGroupTransformsFromInnerToOuter() {
         String source = """
                 {"groups":[

@@ -293,6 +293,12 @@ public final class Harness extends JavaPlugin implements Listener {
                 + world.getBiome(x + 5, y + 2, z + 5).getKey() + " / "
                 + world.getBiome(x + 9, y + 4, z + 9).getKey()
                 + " (wanted " + (tint == null ? "null" : tint.getKey()) + ")");
+        org.bukkit.ChunkSnapshot biomeSnapshot = world.getChunkAt(x >> 4, z >> 4)
+                .getChunkSnapshot(false, true, false);
+        note("stored chunk biomes near/middle/far: "
+                + biomeSnapshot.getBiome(x & 15, y, z & 15).getKey() + " / "
+                + biomeSnapshot.getBiome((x + 5) & 15, y + 2, (z + 5) & 15).getKey() + " / "
+                + biomeSnapshot.getBiome((x + 9) & 15, y + 4, (z + 9) & 15).getKey());
         check("the middle is tinted", world.getBiome(x + 5, y + 2, z + 5) == tint);
         check("a cell well outside is untouched", world.getBiome(x + 40, y, z + 40) != tint);
 

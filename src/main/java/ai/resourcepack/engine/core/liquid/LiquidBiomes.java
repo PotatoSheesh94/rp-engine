@@ -211,32 +211,10 @@ public final class LiquidBiomes {
             for (int z : steps(minZ, maxZ)) {
                 for (int y : steps(Math.max(minY, world.getMinHeight()),
                         Math.min(maxY, world.getMaxHeight() - 1))) {
-                    setBiomeCell(world, x, y, z, biome);
+                    world.setBiome(x, y, z, biome);
                 }
             }
         }
-    }
-
-    /**
-     * Paper 26.4's CraftBukkit setter currently passes section-relative block
-     * coordinates into LevelChunkSection's 4x4x4 biome palette without
-     * converting them to quart-local coordinates. Translate each aligned
-     * block coordinate to the corresponding quart index, while keeping it
-     * inside the same 16x16x16 section. The public API still receives block
-     * coordinates, and getBiome() at the original position reads the intended
-     * quart cell.
-     *
-     * <p>Remove this compatibility translation once Paper fixes that setter.
-     */
-    private static void setBiomeCell(World world, int x, int y, int z, Biome biome) {
-        world.setBiome(paperBiomeCoordinate(x), paperBiomeCoordinate(y),
-                paperBiomeCoordinate(z), biome);
-    }
-
-    private static int paperBiomeCoordinate(int block) {
-        int sectionBase = Math.floorDiv(block, 16) * 16;
-        int quartInSection = Math.floorMod(Math.floorDiv(block, CELL), 4);
-        return sectionBase + quartInSection;
     }
 
     /**

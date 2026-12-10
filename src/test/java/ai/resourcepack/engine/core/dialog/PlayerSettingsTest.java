@@ -9,6 +9,8 @@ import org.bukkit.persistence.PersistentDataContainer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockbukkit.mockbukkit.MockBukkit;
+
+import java.lang.reflect.Proxy;
 import ai.resourcepack.engine.test.PaperTestServer;
 
 import java.util.HashMap;

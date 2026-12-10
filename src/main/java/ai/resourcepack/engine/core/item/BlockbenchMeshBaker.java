@@ -8,6 +8,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,11 +33,11 @@ final class BlockbenchMeshBaker {
                   Map<String, String> textureReferences, Map<String, List<Integer>> indicesByMesh) {
         Result {
             elements = List.copyOf(elements);
-            images = Map.copyOf(images);
-            textureReferences = Map.copyOf(textureReferences);
+            images = Collections.unmodifiableMap(new LinkedHashMap<>(images));
+            textureReferences = Collections.unmodifiableMap(new LinkedHashMap<>(textureReferences));
             Map<String, List<Integer>> copied = new LinkedHashMap<>();
             indicesByMesh.forEach((key, value) -> copied.put(key, List.copyOf(value)));
-            indicesByMesh = Map.copyOf(copied);
+            indicesByMesh = Collections.unmodifiableMap(copied);
         }
     }
 

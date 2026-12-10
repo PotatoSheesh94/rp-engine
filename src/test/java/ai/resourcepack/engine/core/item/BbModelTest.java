@@ -246,6 +246,23 @@ class BbModelTest {
     }
 
     @Test
+    void meshElementsRemainAttachedToTheirAnimatedOutlinerBone() {
+        String animated = meshProject(false).replace("\"outliner\":",
+                "\"animations\":[{\"name\":\"turn\",\"length\":1,\"loop\":\"loop\","
+                        + "\"animators\":{\"bone-1\":{\"keyframes\":["
+                        + "{\"channel\":\"rotation\",\"time\":0,\"data_points\":[{\"x\":0,\"y\":0,\"z\":0}]},"
+                        + "{\"channel\":\"rotation\",\"time\":1,\"data_points\":[{\"x\":0,\"y\":90,\"z\":0}]}]}}}],"
+                        + "\"outliner\":");
+        JsonObject model = BbModel.convert(animated.getBytes(StandardCharsets.UTF_8), "mypack", "golem")
+                .orElseThrow().model();
+        var rig = ai.resourcepack.engine.core.model.ModelRigs.compute("mypack:golem", model).orElseThrow();
+        var meshPart = rig.parts().stream().filter(part -> part.elements().contains(0)).findFirst().orElseThrow();
+
+        assertTrue(meshPart.program().stream().anyMatch(step -> "g:0".equals(step.target())),
+                "the mesh's generated element index must remain attached to its source bone");
+    }
+
+    @Test
     void somethingWithNoCubesIsNotAModel() {
         // A mesh has no from/to and cannot be a block-model element at all.
         String meshOnly = "{\"elements\": [{\"type\": \"mesh\", \"name\": \"blob\"}]}";

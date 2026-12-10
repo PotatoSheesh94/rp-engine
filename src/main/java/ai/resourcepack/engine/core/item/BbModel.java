@@ -24,10 +24,11 @@ import java.util.Set;
  * build error rather than a model, every time, for ever. Reading the save file
  * directly removes the step.
  *
- * <p><strong>Scope, deliberately the same as studio's:</strong> cubic
- * elements, per-face UVs scaled from the project's texture resolution into
- * Minecraft's 0–16 space, and single-axis rotations snapped to the angles
- * Minecraft actually allows. Meshes are dropped.
+ * <p><strong>Scope:</strong> cubic elements retain their ordinary vanilla
+ * conversion. Meshes are triangulated into alpha-masked plane carriers with
+ * per-corner UVs; the existing item-display rig applies each plane's full 3D
+ * orientation. This avoids requiring a client shader or asking authors to
+ * rebuild meshes as cubes.
  *
  * <p><strong>Bones and animations come out too</strong>, which is the whole
  * reason a hand-authored model can move at all. Blockbench's Java export
@@ -483,7 +484,9 @@ public final class BbModel {
             JsonElement parsed = JsonParser.parseString(new String(source, StandardCharsets.UTF_8));
             if (!parsed.isJsonObject()) return false;
             JsonObject project = parsed.getAsJsonObject();
-            return !cubesOf(project).isEmpty() || !BlockbenchMesh.read(project).isEmpty();
+            Set<String> hitbox = hitboxCubes(project);
+            return !cubesOf(project).isEmpty() || BlockbenchMesh.read(project).stream()
+                    .anyMatch(mesh -> mesh.uuid() == null || !hitbox.contains(mesh.uuid()));
         } catch (RuntimeException e) {
             return false;
         }

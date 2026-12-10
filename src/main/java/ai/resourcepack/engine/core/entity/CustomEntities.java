@@ -1723,7 +1723,7 @@ public final class CustomEntities implements Listener, Mobs {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onNaturalSpawn(CreatureSpawnEvent event) {
         CreatureSpawnEvent.SpawnReason reason = event.getSpawnReason();
-        if (reason != CreatureSpawnEvent.SpawnReason.NATURAL && reason != CreatureSpawnEvent.SpawnReason.CHUNK_GEN) {
+        if (reason != CreatureSpawnEvent.SpawnReason.NATURAL) {
             return;
         }
         List<EntityInfo> rules = natural;

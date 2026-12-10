@@ -222,8 +222,10 @@ final class RecipeStations implements Listener {
             return;
         }
         event.setResult(offer.result.clone());
-        inventory.setRepairCost(offer.recipe.info.cost());
-        inventory.setRepairCostAmount(offer.additionUsed);
+        if (event.getView() instanceof org.bukkit.inventory.view.AnvilView view) {
+            view.setRepairCost(offer.recipe.info.cost());
+            view.setRepairItemCountCost(offer.additionUsed);
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)

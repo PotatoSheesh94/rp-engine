@@ -204,14 +204,11 @@ sourceSets {
 }
 
 tasks.register('harnessJar', Jar) {
-    group = 'rp-engine'
-    description = 'Builds the integration harness plugin.'
+    group = 'potato-engine'
+    description = 'Builds the Potato Engine integration harness plugin.'
     dependsOn classes
     archiveFileName = 'RPEngineHarness.jar'
     from sourceSets.harness.output
     from('integration/resources')
 }
 
-// The version the engine's floor is, as an API coordinate. One place, because
-// the audit below and anybody reading this both need to know which version
-// "oldest supported" currently means. Matches McVersion.OLDEST_SUPPORTED.

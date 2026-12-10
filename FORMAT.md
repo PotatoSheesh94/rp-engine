@@ -798,6 +798,14 @@ cabinet:
 `storage: true` is a three-row chest, and `storage: personal` is that type with
 everything else left alone. Right-click to open it.
 
+An animated storage model may also include `animation.open_loop` and
+`animation.standby`. The first plays while at least one player has the
+inventory open; the second takes over when the last player closes it. Both
+should be authored as loops. Give `animation.standby` a higher
+`priority` under `place.animations` so it is the piece's idle animation
+before anybody opens it. These names are optional: a model without them keeps
+its ordinary animation behaviour.
+
 | Type | Whose contents | When it is broken |
 |---|---|---|
 | `chest` | The piece's. Everybody who opens it sees the same inventory, live | Spills on the ground |

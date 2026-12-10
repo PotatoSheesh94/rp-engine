@@ -23,7 +23,9 @@ import org.bukkit.entity.Interaction;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -36,6 +38,7 @@ import org.bukkit.util.Transformation;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -306,6 +309,13 @@ public final class ModelPlacementListener implements Listener {
 
     /** Opens a piece that holds items. Null until wired, and then a piece is just a piece. */
     private ai.resourcepack.engine.core.storage.Storages storages;
+
+    /** Which placed storage piece each player currently has open. */
+    private final Map<UUID, UUID> storageByPlayer = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Viewers per placed storage piece, so one player's close cannot idle a shared chest. */
+    private final Map<UUID, Set<UUID>> storageViewers = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final String STORAGE_OPEN_ANIMATION = "animation.open_loop";
+    private static final String STORAGE_IDLE_ANIMATION = "animation.standby";
 
     public void storages(ai.resourcepack.engine.core.storage.Storages storages) {
         this.storages = storages;
@@ -1308,6 +1318,8 @@ public final class ModelPlacementListener implements Listener {
             task.cancel();
         }
         resets.clear();
+        storageByPlayer.clear();
+        storageViewers.clear();
     }
 
     // ---- storage -------------------------------------------------------
@@ -1333,8 +1345,64 @@ public final class ModelPlacementListener implements Listener {
         // cabinet called "Oak Cabinet" in your hand is called that when open.
         String title = items.info(info.item()).flatMap(ai.resourcepack.engine.api.ItemInfo::name)
                 .orElse("Storage");
-        storages.open(player, info.storage().get(), info.item(), storageOf(hitbox), title,
+        boolean opened = storages.open(player, info.storage().get(), info.item(), storageOf(hitbox), title,
                 hitbox.getLocation().add(0, 0.5, 0));
+        if (!opened) {
+            return;
+        }
+
+        UUID playerId = player.getUniqueId();
+        UUID pieceId = hitbox.getUniqueId();
+        UUID previous = storageByPlayer.put(playerId, pieceId);
+        if (previous != null && !previous.equals(pieceId)) {
+            removeStorageViewer(previous, playerId);
+        }
+        Set<UUID> viewers = storageViewers.computeIfAbsent(pieceId,
+                ignored -> java.util.concurrent.ConcurrentHashMap.newKeySet());
+        boolean firstViewer = viewers.isEmpty();
+        viewers.add(playerId);
+        if (firstViewer && animator != null) {
+            animator.play(hitbox, STORAGE_OPEN_ANIMATION, true);
+        }
+    }
+
+    /**
+     * A shared chest stays open while anybody is looking in it. Only its last
+     * viewer leaving returns the model to its standby loop.
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onStorageInventoryClose(InventoryCloseEvent event) {
+        UUID playerId = event.getPlayer().getUniqueId();
+        UUID pieceId = storageByPlayer.remove(playerId);
+        if (pieceId != null) {
+            removeStorageViewer(pieceId, playerId);
+        }
+    }
+
+    private void removeStorageViewer(UUID pieceId, UUID playerId) {
+        Set<UUID> viewers = storageViewers.get(pieceId);
+        if (viewers == null) {
+            return;
+        }
+        viewers.remove(playerId);
+        if (!viewers.isEmpty() || !storageViewers.remove(pieceId, viewers)) {
+            return;
+        }
+        Entity entity = Bukkit.getEntity(pieceId);
+        if (animator != null && entity instanceof Interaction && entity.isValid()) {
+            // InventoryCloseEvent may run on the player's region, not the
+            // piece's, when somebody has moved away with the screen open.
+            // Return to the model's own region before touching its rig.
+            Tasks.onLater(plugin, entity, () -> {
+                if (storageViewers.containsKey(pieceId)) {
+                    return; // Somebody reopened it before this task ran.
+                }
+                Entity current = Bukkit.getEntity(pieceId);
+                if (current instanceof Interaction && current.isValid()) {
+                    animator.play((Interaction) current, STORAGE_IDLE_ANIMATION, true);
+                }
+            }, 1);
+        }
     }
 
     /**

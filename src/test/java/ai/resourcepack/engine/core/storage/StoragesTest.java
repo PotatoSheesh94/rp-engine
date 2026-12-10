@@ -3,6 +3,8 @@ package ai.resourcepack.engine.core.storage;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import ai.resourcepack.engine.test.PaperTestServer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -10,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * The one piece of the container service that is arithmetic: how big to open
  * something whose pack has changed size under it.
  */
+@ExtendWith(PaperTestServer.class)
 class StoragesTest {
 
     @Test

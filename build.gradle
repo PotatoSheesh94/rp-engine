@@ -1,18 +1,16 @@
-import org.gradle.api.attributes.java.TargetJvmVersion
-
 plugins {
     id 'java'
-    id 'com.gradleup.shadow' version '8.3.5'
+    id 'com.gradleup.shadow' version '9.6.1'
 }
 
-group = 'ai.resourcepack'
+group = 'io.github.potatosheesh'
 // Bump this before deploying a release: the deploy refuses to overwrite a
 // published RPEngine-<version>.jar, and the versioned key is immutable.
-version = '0.3.4'
+version = '1.0.0-alpha.1'
 
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
+        languageVersion = JavaLanguageVersion.of(25)
     }
     withSourcesJar()
 }
@@ -51,7 +49,7 @@ configurations.configureEach {
 
 repositories {
     mavenCentral()
-    maven { url = 'https://hub.spigotmc.org/nexus/content/repositories/snapshots/' }
+    maven { url = 'https://repo.papermc.io/repository/maven-public/' }
     // Geyser, for the Bedrock bridge.
     maven { url = 'https://repo.opencollab.dev/main/' }
     // PlaceholderAPI, for the expansion. Its own repository; it is not on
@@ -79,11 +77,10 @@ repositories {
 }
 
 dependencies {
-    // 1.21.4 is the floor and it is load-bearing, not conservatism: the whole
-    // id scheme rests on the string-valued minecraft:item_model component,
-    // which arrived in 1.21.4. Below it the engine still runs, matching a
-    // model by number instead; see README.md for the version policy.
-    compileOnly 'org.spigotmc:spigot-api:1.21.4-R0.1-SNAPSHOT'
+    // Paper is the only supported server implementation. Keep it compile-only:
+    // the server supplies its own API at runtime.
+    compileOnly 'io.papermc.paper:paper-api:26.4.build.+'
+
 
     // Geyser for the Bedrock bridge: per-session pack serving and
     // transfer-based reconnects. compileOnly on purpose â€” at runtime the
@@ -146,7 +143,7 @@ dependencies {
     implementation 'fr.mrmicky:fastboard:2.2.2'
 
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.0'
-    testImplementation 'org.spigotmc:spigot-api:1.21.4-R0.1-SNAPSHOT'
+    testImplementation 'io.papermc.paper:paper-api:26.4.build.+'
 }
 
 tasks.withType(JavaCompile).configureEach {
@@ -196,7 +193,7 @@ build {
 def serverDir = project.findProperty('serverDir') ?: System.getenv('RPENGINE_SERVER')
 
 tasks.register('deployToServer', Copy) {
-    group = 'rp-engine'
+    group = 'potato-engine'
     description = 'Builds the plugin and copies it into a local test server.'
     dependsOn shadowJar
     from shadowJar.archiveFile
@@ -208,9 +205,9 @@ tasks.register('deployToServer', Copy) {
     }
     // A fixed name, so a version bump does not leave two jars in the folder
     // and a server loading both.
-    rename { 'RPEngine.jar' }
+    rename { 'PotatoEngine.jar' }
     doLast {
-        logger.lifecycle("RPEngine.jar -> ${serverDir}/plugins")
+        logger.lifecycle("PotatoEngine.jar -> ${serverDir}/plugins")
     }
 }
 
@@ -246,6 +243,3 @@ tasks.register('harnessJar', Jar) {
 // The version the engine's floor is, as an API coordinate. One place, because
 // the audit below and anybody reading this both need to know which version
 // "oldest supported" currently means. Matches McVersion.OLDEST_SUPPORTED.
-ext.oldestSupportedApi = '1.19.4-R0.1-SNAPSHOT'
-
-apply from: 'gradle/oldest-api-audit.gradle'

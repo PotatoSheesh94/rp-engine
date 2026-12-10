@@ -877,15 +877,19 @@ public final class Harness extends JavaPlugin implements Listener {
      *               none — the single difference the reaping rule turns on
      */
     private void spawnPart(World world, Location at, String mark, String anchor) {
-        ItemDisplay spawned = (ItemDisplay) world.spawnEntity(at, EntityType.ITEM_DISPLAY);
-        spawned.setPersistent(true);
-        spawned.setItemStack(new ItemStack(Material.STONE));
-        PersistentDataContainer pdc = spawned.getPersistentDataContainer();
-        pdc.set(engineKey("model-id"), PersistentDataType.STRING, mark);
-        pdc.set(engineKey("part-index"), PersistentDataType.INTEGER, 0);
-        if (anchor != null) {
-            pdc.set(engineKey("rig-yaw-host"), PersistentDataType.STRING, anchor);
-        }
+        // Dress the display before it enters the world, matching the Paper
+        // spawn path used by the engine. A bare spawnEntity followed by
+        // mutation is not reliable for display entities on Paper 26.4.
+        ItemDisplay spawned = world.spawn(at, ItemDisplay.class, display -> {
+            display.setPersistent(true);
+            display.setItemStack(new ItemStack(Material.STONE));
+            PersistentDataContainer pdc = display.getPersistentDataContainer();
+            pdc.set(engineKey("model-id"), PersistentDataType.STRING, mark);
+            pdc.set(engineKey("part-index"), PersistentDataType.INTEGER, 0);
+            if (anchor != null) {
+                pdc.set(engineKey("rig-yaw-host"), PersistentDataType.STRING, anchor);
+            }
+        });
         note("spawned " + mark + ": valid=" + spawned.isValid()
                 + ", persistent=" + spawned.isPersistent()
                 + ", stored-mark=" + spawned.getPersistentDataContainer()

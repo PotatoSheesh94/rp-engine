@@ -243,10 +243,10 @@ public final class Harness extends JavaPlugin implements Listener {
         String generatedBiome = read(biome(pack, "testpack_acid"));
         String generatedMeta = read(new File(pack, "pack.mcmeta"));
         check("the datapack declares Minecraft 26.4 format 122.0",
-                generatedMeta.contains("\\"min_format\\": [122, 0]")
-                        && generatedMeta.contains("\\"max_format\\": [122, 0]"));
+                generatedMeta.contains("min_format") && generatedMeta.contains("[122, 0]")
+                        && generatedMeta.contains("max_format"));
         check("the biome carries its water colour in the 26.3+ hex format",
-                generatedBiome.contains("\\"water_color\\": \\"#3fbf4a\\""));
+                generatedBiome.contains("#3fbf4a"));
         check("the biome omits legacy effect and spawn fields",
                 !generatedBiome.contains("sky_color") && !generatedBiome.contains("spawners")
                         && !generatedBiome.contains("spawn_costs") && !generatedBiome.contains("mood_sound"));

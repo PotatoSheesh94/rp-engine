@@ -15,6 +15,13 @@ public final class BlockbenchMesh {
     public record Vec3(double x, double y, double z) {}
     public record Uv(double u, double v) {}
     public record Group(String uuid, String name, String parentUuid, Vec3 origin, Vec3 rotation) {}
+    /** A resolved face corner ready for a renderer-independent geometry encoder. */
+    public record Corner(String vertex, Vec3 position, Uv uv) {}
+
+    /** One triangle produced from a convex polygon, retaining source winding and texture slot. */
+    public record Triangle(String meshUuid, String groupUuid, int texture,
+                           Corner a, Corner b, Corner c) {}
+
     public record Face(List<String> vertices, Map<String, Uv> uvs, int texture) {
         public Face {
             vertices = List.copyOf(vertices);

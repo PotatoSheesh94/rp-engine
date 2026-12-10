@@ -553,6 +553,10 @@ class BbModelTest {
         assertTrue(entries.containsKey("assets/mypack/textures/item/golem_mesh_0.png"));
         assertTrue(entries.containsKey("assets/mypack/models/item/golem__part0.json"));
         assertTrue(entries.containsKey("assets/mypack/items/golem__part0.json"));
+        String partModel = text(entries, "assets/mypack/models/item/golem__part0.json");
+        assertFalse(partModel.contains("free_rotation"),
+                "the client receives ordinary model elements, not the server-only rig extension");
+        assertTrue(partModel.contains("mesh_0"), "the part keeps its generated mesh texture reference");
     }
 
     @Test

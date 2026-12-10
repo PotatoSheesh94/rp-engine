@@ -235,8 +235,11 @@ final class BlockbenchMeshBaker {
                                            int resolutionWidth, int resolutionHeight) {
         double density = Math.max(1.0, Math.max(source.getWidth() / (double) resolutionWidth,
                 source.getHeight() / (double) resolutionHeight));
-        int width = Math.max(1, Math.min(MAX_TEXTURE_EDGE, (int) Math.ceil(plane.width() * density)));
-        int height = Math.max(1, Math.min(MAX_TEXTURE_EDGE, (int) Math.ceil(plane.height() * density)));
+        // Cap both dimensions with one shared scale so large planes keep
+        // their aspect ratio instead of being independently squashed.
+        density = Math.min(density, MAX_TEXTURE_EDGE / Math.max(plane.width(), plane.height()));
+        int width = Math.max(1, (int) Math.ceil(plane.width() * density));
+        int height = Math.max(1, (int) Math.ceil(plane.height() * density));
         BufferedImage output = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
 
         for (int py = 0; py < height; py++) {

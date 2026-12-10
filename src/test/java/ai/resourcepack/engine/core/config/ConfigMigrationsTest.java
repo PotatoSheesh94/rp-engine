@@ -256,12 +256,14 @@ class ConfigMigrationsTest {
 
     @Test
     void migrationDisablesUpstreamTelemetryAndUpdaterDefaults() throws Exception {
-        String old = "config-version: 12\ntelemetry:\n  enabled: true\nupdate-check: true\n";
+        String old = "config-version: 12\nhost:\n  mode: upload\n  public-address: \"http://127.0.0.1:8181\"\nedit:\n  enabled: true\ntelemetry:\n  enabled: true\nupdate-check: true\n";
         String migrated = ConfigMigrations.migrate(old).text();
         YamlConfiguration after = yaml(migrated);
         assertEquals(13, after.getInt("config-version"));
         assertFalse(after.getBoolean("telemetry.enabled"));
         assertFalse(after.getBoolean("update-check"));
+        assertEquals("same-port", after.getString("host.mode"));
+        assertFalse(after.getBoolean("edit.enabled"));
 
         String alreadyOff = "config-version: 12\ntelemetry:\n  enabled: false\nupdate-check: false\n";
         YamlConfiguration preserved = yaml(ConfigMigrations.migrate(alreadyOff).text());

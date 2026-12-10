@@ -555,14 +555,14 @@ public final class ConfigMigrations {
             updated = updated.substring(0, telemetry.start())
                     + telemetry.group(1) + block + updated.substring(telemetry.end());
         } else {
-            updated += (updated.endsWith("\n) ? "" : "\n)
-                    + "\\ntelemetry:\\n  enabled: false\\n";
+            updated += (updated.endsWith("\n") ? "" : "\n")
+                    + "\ntelemetry:\n  enabled: false\n";
         }
         updated = updated.replaceFirst(
                 "(?m)^update-check:[ \\t]*true([ \\t]*(?:#.*)?)$",
                 "update-check: false$1");
         if (!parsed.contains("update-check")) {
-            updated += (updated.endsWith("\n) ? "" : "\n) + "update-check: false\\n";
+            updated += (updated.endsWith("\n") ? "" : "\n") + "update-check: false\n";
         }
         return updated;
     }

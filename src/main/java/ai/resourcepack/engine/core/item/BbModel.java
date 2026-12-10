@@ -375,6 +375,15 @@ public final class BbModel {
             }
 
             String mode = mode(source.get("loop"));
+            // Storage models use this conventional trio: standby loops,
+            // open reaches and holds the open pose, and close returns to rest.
+            // Blockbench commonly saves the close clip as "hold" too, because
+            // its editor cannot know that an inventory close should release
+            // it. Give the conventional close clip one-shot semantics here;
+            // an explicit place.animations override can still change it.
+            if ("animation.close".equals(name) && "hold".equals(mode)) {
+                mode = "once";
+            }
             boolean loops = "loop".equals(mode);
             JsonObject trigger = new JsonObject();
             trigger.addProperty("type", loops ? "loop" : "right_click");

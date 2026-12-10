@@ -1,8 +1,8 @@
-# RP Engine
+# Potato Engine
 
 # Which of RP Engine's config updates this file has had. The plugin
 # sets it; leave it alone.
-config-version: 12
+config-version: 13
 
 # How players download the packs this server builds.
 host:
@@ -157,7 +157,7 @@ distribution:
 #
 # enabled: false sends nothing at all, from the next restart.
 telemetry:
-  enabled: true
+  enabled: false
 
 # Nudges you in the console on startup and in chat on join when an update is out.
 update-check: true

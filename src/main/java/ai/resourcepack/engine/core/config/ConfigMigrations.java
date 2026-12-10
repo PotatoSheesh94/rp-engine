@@ -79,7 +79,7 @@ public final class ConfigMigrations {
             new Migration(12, "added glyphs.first, which moves icons out of the characters Bedrock draws its own"
                     + " buttons with",
                     ConfigMigrations::glyphs),
-            new Migration(13, "disabled upstream telemetry and the upstream update checker by default",
+            new Migration(13, "switched pack hosting to the local server and disabled upstream telemetry, editing and update checks by default",
                     ConfigMigrations::disableUpstreamServices)
     );
 
@@ -557,6 +557,34 @@ public final class ConfigMigrations {
         } else {
             updated += (updated.endsWith("\n") ? "" : "\n")
                     + "\ntelemetry:\n  enabled: false\n";
+        }
+        // The shipped upload target is a third-party service. Move only an
+        // untouched default to local serving; a custom address indicates an
+        // owner's deliberate hosting configuration and is preserved.
+        if ("upload".equals(parsed.getString("host.mode", "upload"))
+                && OLD_DEFAULT_ADDRESS.equals(parsed.getString("host.public-address", OLD_DEFAULT_ADDRESS))) {
+            java.util.regex.Matcher host = Pattern
+                    .compile("(?ms)(^host:[ \\t]*\\n)(.*?)(?=^[^\\s#]|\\z)")
+                    .matcher(updated);
+            if (host.find()) {
+                String block = host.group(2).replaceFirst(
+                        "(?m)^([ \\t]+mode:[ \\t]*)upload([ \\t]*(?:#.*)?)$",
+                        "$1same-port$2");
+                updated = updated.substring(0, host.start())
+                        + host.group(1) + block + updated.substring(host.end());
+            }
+        }
+        // The old default editor sends model files to ResourcePack AI Studio.
+        // Existing files inherit that default, so turn it off during migration.
+        java.util.regex.Matcher edit = Pattern
+                .compile("(?ms)(^edit:[ \\t]*\\n)(.*?)(?=^[^\\s#]|\\z)")
+                .matcher(updated);
+        if (edit.find()) {
+            String block = edit.group(2).replaceFirst(
+                    "(?m)^([ \\t]+enabled:[ \\t]*)true([ \\t]*(?:#.*)?)$",
+                    "$1false$2");
+            updated = updated.substring(0, edit.start())
+                    + edit.group(1) + block + updated.substring(edit.end());
         }
         updated = updated.replaceFirst(
                 "(?m)^update-check:[ \\t]*true([ \\t]*(?:#.*)?)$",

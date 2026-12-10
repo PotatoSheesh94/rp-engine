@@ -284,8 +284,22 @@ class BbModelTest {
         assertTrue(planeCount > 0);
         assertTrue(planeCount < triangleCount,
                 "coplanar mesh triangles should be combined into shared display planes");
-        assertEquals(3, model.getAsJsonArray("animations").size(),
-                "the empty standby animation is omitted because it has no keyframes");
+        assertEquals(4, model.getAsJsonArray("animations").size(),
+                "the valid empty standby animation must remain available as the rig's resting loop");
+        JsonObject standby = null;
+        for (var raw : model.getAsJsonArray("animations")) {
+            JsonObject animation = raw.getAsJsonObject();
+            if ("animation.standby".equals(animation.get("name").getAsString())) {
+                standby = animation;
+                break;
+            }
+        }
+        assertNotNull(standby, "the mailbox's standby animation must survive conversion");
+        assertTrue(standby.get("loop").getAsBoolean());
+        assertEquals("loop", standby.getAsJsonArray("triggers").get(0)
+                .getAsJsonObject().get("type").getAsString());
+        assertEquals(2, standby.getAsJsonObject("animators").size(),
+                "empty animators still identify the two valid mailbox bones");
         assertTrue(converted.textures().size() > 1, "the original texture and baked plane textures are exported");
 
         java.util.Set<Integer> groupedElements = new java.util.HashSet<>();

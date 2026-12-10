@@ -112,11 +112,13 @@ What a `.bbmodel` does on the way in:
   elements. The item-display rig supplies each plane's full 3D orientation, so
   mesh-only and mixed cube/mesh projects do not need to be rebuilt as cubes.
 - Bone groups and keyframes are converted into the engine's display rig and
-  play when the model is placed. The item shown in a hand or inventory remains
-  the static model view.
+  play when the model is placed. Full mesh orientation and animation are
+  applied by that rig; a held or inventory item uses the static item model and
+  does not run the display rig.
 
-A mesh triangle that needs a free rotation becomes its own display part. Very
-dense meshes can therefore use more display entities than a cube model.
+Coplanar triangles that share a texture are merged into one display plane.
+Different planes and non-coplanar surfaces need separate parts, so very dense
+meshes can still use more display entities than a cube model.
 
 Bare texture paths inside it (`item/sword`) are rewritten into your namespace;
 one that already carries a namespace (`minecraft:item/stick`) is left exactly

@@ -441,10 +441,10 @@ public final class PieceFurnaces extends PieceMachines<ModelInfo.Furnace, PieceF
      */
     @Override
     protected void show(HumanEntity viewer, One one) {
-        viewer.setWindowProperty(InventoryView.Property.BURN_TIME, one.lit);
-        viewer.setWindowProperty(InventoryView.Property.TICKS_FOR_CURRENT_FUEL, one.litDuration);
-        viewer.setWindowProperty(InventoryView.Property.COOK_TIME, one.cook);
-        viewer.setWindowProperty(InventoryView.Property.TICKS_FOR_CURRENT_SMELTING, one.cookTotal);
+        if (viewer.getOpenInventory() instanceof org.bukkit.inventory.view.FurnaceView view) {
+            view.setBurnTime(one.lit, Math.max(1, one.litDuration));
+            view.setCookTime(one.cook, Math.max(1, one.cookTotal));
+        }
     }
 
     // ---- recipes and fuel --------------------------------------------------

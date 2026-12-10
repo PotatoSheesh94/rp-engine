@@ -128,13 +128,13 @@ test {
     useJUnitPlatform()
 }
 
-processResources {
-    // Load-bearing: expand() reads project.version at execution time and Gradle
-    // cannot see that, so without this input the task stays UP-TO-DATE across a
-    // version bump and ships a plugin.yml claiming the old version.
-    inputs.property('version', project.version)
+// Capture the version as a plain configuration-time value. This keeps
+// processResources compatible with Gradle's configuration cache.
+def resolvedPluginVersion = project.version.toString()
+tasks.named('processResources') {
+    inputs.property('version', resolvedPluginVersion)
     filesMatching('plugin.yml') {
-        expand(version: project.version)
+        expand(version: resolvedPluginVersion)
     }
 }
 

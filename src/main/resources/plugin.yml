@@ -4,6 +4,7 @@ version: ${version}
 api-version: '26.4'
 description: Potato Engine, a Paper 26.4 custom content and resource pack engine.
 author: PotatoSheesh
+website: https://github.com/PotatoSheesh94/rp-engine
 softdepend: [Geyser-Spigot, PlaceholderAPI, MythicMobs, WorldGuard, Citizens]
 
 commands:

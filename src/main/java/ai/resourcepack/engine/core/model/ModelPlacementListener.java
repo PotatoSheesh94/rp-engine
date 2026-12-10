@@ -314,8 +314,14 @@ public final class ModelPlacementListener implements Listener {
     private final Map<UUID, UUID> storageByPlayer = new java.util.concurrent.ConcurrentHashMap<>();
     /** Viewers per placed storage piece, so one player's close cannot idle a shared chest. */
     private final Map<UUID, Set<UUID>> storageViewers = new java.util.concurrent.ConcurrentHashMap<>();
-    private static final String STORAGE_OPEN_ANIMATION = "animation.open_loop";
-    private static final String STORAGE_IDLE_ANIMATION = "animation.standby";
+    // Storage model animation contract:
+    // - standby is the model's resting loop (TRIGGER_LOOP).
+    // - open is a held pose: it plays once to the open pose and stays there
+    //   for as long as at least one viewer has the inventory open.
+    // - close is a one-shot: after it finishes, RigAnimator naturally resumes
+    //   the model's standby loop.
+    private static final String STORAGE_OPEN_ANIMATION = "animation.open";
+    private static final String STORAGE_CLOSE_ANIMATION = "animation.close";
 
     public void storages(ai.resourcepack.engine.core.storage.Storages storages) {
         this.storages = storages;
@@ -1362,7 +1368,10 @@ public final class ModelPlacementListener implements Listener {
         boolean firstViewer = viewers.isEmpty();
         viewers.add(playerId);
         if (firstViewer && animator != null) {
-            animator.play(hitbox, STORAGE_OPEN_ANIMATION, true);
+            // Do not restart an already-running one-shot. The Blockbench
+            // animation's hold mode leaves the door at its open pose until
+            // the last inventory viewer closes.
+            animator.play(hitbox, STORAGE_OPEN_ANIMATION, false);
         }
     }
 
@@ -1399,7 +1408,9 @@ public final class ModelPlacementListener implements Listener {
                 }
                 Entity current = Bukkit.getEntity(pieceId);
                 if (current instanceof Interaction && current.isValid()) {
-                    animator.play((Interaction) current, STORAGE_IDLE_ANIMATION, true);
+                    // Close is a one-shot (mode: once). When it ends,
+                    // the rig's loop-triggered standby animation resumes.
+                    animator.play((Interaction) current, STORAGE_CLOSE_ANIMATION, false);
                 }
             }, 1);
         }

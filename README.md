@@ -7,7 +7,8 @@ maintained at [PotatoSheesh94/rp-engine](https://github.com/PotatoSheesh94/rp-en
 It provides custom items, blocks, placeable furniture, animated model rigs, player emotes,
 sounds, chat icons, GUI screens, HUD overlays, scoreboards, recipes, entities and liquids.
 Content is authored in files on your server and compiled into downloadable Minecraft resource
-packs.
+packs. It uses vanilla Java clients and server-side Paper APIs only. No Fabric, Forge,
+NeoForge or client-side mod is required.
 
 ## Compatibility
 
@@ -61,9 +62,23 @@ soft dependencies. They are not bundled into the plugin. ResourcePack AI Studio 
 kept as optional compatibility integrations; the core content loader and pack builder do not
 require a Studio account.
 
-Anonymous telemetry and the upstream SpigotMC update checker are disabled by default. Existing
-configuration files are migrated to disable those upstream defaults. You can configure local
-resource-pack hosting in `plugins/RPEngine/config.yml`.
+Local same-port pack hosting is the default. Studio editing, upstream telemetry and the legacy
+SpigotMC update checker are disabled by default. Existing configuration files are migrated to
+those privacy-preserving defaults. External upload, sync and distribution integrations remain
+available only when explicitly configured.
+
+## Testing
+
+Unit tests and a real Paper 26.4 integration harness are run by GitHub Actions.
+You can run both locally with:
+
+```bash
+./gradlew clean test build
+node integration/run.mjs
+```
+
+The integration harness boots real Paper servers and checks content loading, generated biomes,
+buckets, commands, blocks, events and model-rig cleanup.
 
 ## Building
 

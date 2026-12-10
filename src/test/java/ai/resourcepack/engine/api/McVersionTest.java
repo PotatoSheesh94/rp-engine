@@ -76,6 +76,6 @@ class McVersionTest {
 
     @Test
     void theFloorIsWhereDisplayEntitiesArrived() {
-        assertEquals(McVersion.of(1, 19, 4), McVersion.OLDEST_SUPPORTED);
+        assertEquals(McVersion.of(26, 4), McVersion.OLDEST_SUPPORTED);
     }
 }

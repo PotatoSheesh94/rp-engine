@@ -32,6 +32,8 @@ final class BlockbenchMeshBaker {
     private static final double PLANE_DEPTH = 0.01;
     private static final int MAX_TEXTURE_EDGE = 512;
 
+    record UvSize(int width, int height) {}
+
     record Result(List<JsonObject> elements, Map<String, byte[]> images,
                   Map<String, String> textureReferences, Map<String, List<Integer>> indicesByMesh) {
         Result {
@@ -93,7 +95,8 @@ final class BlockbenchMeshBaker {
     private BlockbenchMeshBaker() {}
 
     static Result bake(List<BlockbenchMesh.Mesh> meshes, Map<Integer, byte[]> sourceImages,
-                       int resolutionWidth, int resolutionHeight, String namespace,
+                       Map<Integer, UvSize> sourceUvSizes, int resolutionWidth,
+                       int resolutionHeight, String namespace,
                        String name, int firstElementIndex) {
         List<JsonObject> elements = new ArrayList<>();
         Map<String, byte[]> images = new LinkedHashMap<>();
@@ -110,7 +113,9 @@ final class BlockbenchMeshBaker {
                 Plane plane = plane(group);
                 if (plane == null) continue;
                 BufferedImage source = sourceImage(group.texture, sourceImages, decoded);
-                byte[] png = png(rasterize(group, plane, source, resWidth, resHeight));
+                UvSize uvSize = uvSize(group.texture, source, sourceImages, sourceUvSizes,
+                        resWidth, resHeight);
+                byte[] png = png(rasterize(group, plane, source, uvSize));
                 if (png == null) continue;
 
                 String file = name + "_mesh_" + sequence;
@@ -232,9 +237,9 @@ final class BlockbenchMeshBaker {
     }
 
     private static BufferedImage rasterize(PlaneGroup group, Plane plane, BufferedImage source,
-                                           int resolutionWidth, int resolutionHeight) {
-        double density = Math.max(1.0, Math.max(source.getWidth() / (double) resolutionWidth,
-                source.getHeight() / (double) resolutionHeight));
+                                           UvSize uvSize) {
+        double density = Math.max(1.0, Math.max(source.getWidth() / (double) uvSize.width(),
+                source.getHeight() / (double) uvSize.height()));
         // Cap both dimensions with one shared scale so large planes keep
         // their aspect ratio instead of being independently squashed.
         density = Math.min(density, MAX_TEXTURE_EDGE / Math.max(plane.width(), plane.height()));
@@ -252,13 +257,13 @@ final class BlockbenchMeshBaker {
                     if (barycentric == null) continue;
                     BlockbenchMesh.Triangle triangle = projected.source();
                     BlockbenchMesh.Uv uvA = uv(triangle.a().uv(), 0, 0);
-                    BlockbenchMesh.Uv uvB = uv(triangle.b().uv(), resolutionWidth, 0);
-                    BlockbenchMesh.Uv uvC = uv(triangle.c().uv(), 0, resolutionHeight);
+                    BlockbenchMesh.Uv uvB = uv(triangle.b().uv(), uvSize.width(), 0);
+                    BlockbenchMesh.Uv uvC = uv(triangle.c().uv(), 0, uvSize.height());
                     double u = barycentric[0] * uvA.u() + barycentric[1] * uvB.u() + barycentric[2] * uvC.u();
                     double v = barycentric[0] * uvA.v() + barycentric[1] * uvB.v() + barycentric[2] * uvC.v();
-                    int sx = clamp((int) Math.floor(u * source.getWidth() / resolutionWidth),
+                    int sx = clamp((int) Math.floor(u * source.getWidth() / uvSize.width()),
                             0, source.getWidth() - 1);
-                    int sy = clamp((int) Math.floor(v * source.getHeight() / resolutionHeight),
+                    int sy = clamp((int) Math.floor(v * source.getHeight() / uvSize.height()),
                             0, source.getHeight() - 1);
                     output.setRGB(px, py, source.getRGB(sx, sy));
                     break;
@@ -288,6 +293,18 @@ final class BlockbenchMeshBaker {
         face.add("uv", uv);
         face.addProperty("texture", "#" + texture);
         return face;
+    }
+
+    private static UvSize uvSize(int texture, BufferedImage source,
+                                  Map<Integer, byte[]> sourceImages,
+                                  Map<Integer, UvSize> declaredSizes,
+                                  int fallbackWidth, int fallbackHeight) {
+        UvSize declared = declaredSizes.get(texture);
+        int width = declared != null && declared.width() > 0 ? declared.width()
+                : sourceImages.containsKey(texture) ? source.getWidth() : fallbackWidth;
+        int height = declared != null && declared.height() > 0 ? declared.height()
+                : sourceImages.containsKey(texture) ? source.getHeight() : fallbackHeight;
+        return new UvSize(Math.max(1, width), Math.max(1, height));
     }
 
     private static BlockbenchMesh.Uv uv(BlockbenchMesh.Uv value, double fallbackU, double fallbackV) {

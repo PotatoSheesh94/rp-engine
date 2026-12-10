@@ -134,11 +134,19 @@ public final class BbModel {
         JsonArray rawTextures = array(project, "textures");
         Map<String, byte[]> images = new LinkedHashMap<>();
         Map<Integer, byte[]> sourceImages = new LinkedHashMap<>();
+        Map<Integer, BlockbenchMeshBaker.UvSize> sourceUvSizes = new LinkedHashMap<>();
         List<String> slotNames = new ArrayList<>();
         for (int i = 0; i < rawTextures.size(); i++) {
             String file = name + (rawTextures.size() == 1 ? "" : "_" + i);
             slotNames.add(file);
             int textureIndex = i;
+            JsonObject texture = rawTextures.get(i).isJsonObject()
+                    ? rawTextures.get(i).getAsJsonObject() : null;
+            int uvWidth = intOf(texture, "uv_width", 0);
+            int uvHeight = intOf(texture, "uv_height", 0);
+            if (uvWidth > 0 || uvHeight > 0) {
+                sourceUvSizes.put(textureIndex, new BlockbenchMeshBaker.UvSize(uvWidth, uvHeight));
+            }
             decode(rawTextures.get(i)).ifPresent(png -> {
                 images.put(file, png);
                 sourceImages.put(textureIndex, png);
@@ -160,7 +168,7 @@ public final class BbModel {
         }
 
         BlockbenchMeshBaker.Result meshBake = BlockbenchMeshBaker.bake(meshes, sourceImages,
-                resolutionWidth, resolutionHeight, namespace, name, cubes.size());
+                sourceUvSizes, resolutionWidth, resolutionHeight, namespace, name, cubes.size());
         for (JsonObject meshElement : meshBake.elements()) {
             elements.add(meshElement);
             allElements.add(meshElement);

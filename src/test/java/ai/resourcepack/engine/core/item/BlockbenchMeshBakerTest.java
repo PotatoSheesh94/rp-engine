@@ -32,7 +32,7 @@ class BlockbenchMeshBakerTest {
         ImageIO.write(source, "png", bytes);
 
         BlockbenchMeshBaker.Result baked = BlockbenchMeshBaker.bake(
-                meshes, Map.of(-1, bytes.toByteArray()), 16, 16,
+                meshes, Map.of(-1, bytes.toByteArray()), Map.of(), 16, 16,
                 "test", "mesh", 0);
         assertEquals(1, baked.elements().size());
         var angles = baked.elements().get(0).getAsJsonObject("free_rotation").getAsJsonArray("angles");
@@ -56,6 +56,36 @@ class BlockbenchMeshBakerTest {
     }
 
     @Test
+    void samplesMeshUvsUsingTheTextureUvDimensionsNotProjectResolution() throws Exception {
+        String project = """
+                {"textures":[{"uuid":"tex-0"}],
+                 "elements":[{"type":"mesh","uuid":"mesh-a","origin":[0,0,0],
+                  "vertices":{"a":[0,0,0],"b":[4,0,0],"c":[0,4,0]},
+                  "faces":{"f":{"vertices":["a","b","c"],
+                    "uv":{"a":[0,0],"b":[64,0],"c":[0,64]},"texture":0}}}]}
+                """;
+        var meshes = BlockbenchMesh.read(JsonParser.parseString(project).getAsJsonObject());
+        BufferedImage source = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < source.getHeight(); y++) {
+            for (int x = 0; x < source.getWidth(); x++) {
+                source.setRGB(x, y, 0xff000000 | (x << 16) | (y << 8));
+            }
+        }
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        ImageIO.write(source, "png", bytes);
+
+        BlockbenchMeshBaker.Result baked = BlockbenchMeshBaker.bake(
+                meshes, Map.of(0, bytes.toByteArray()),
+                Map.of(0, new BlockbenchMeshBaker.UvSize(64, 64)),
+                16, 16, "test", "uv", 0);
+        BufferedImage result = ImageIO.read(new java.io.ByteArrayInputStream(
+                baked.images().get("uv_mesh_0")));
+
+        assertEquals(source.getRGB(40, 8), result.getRGB(2, 3),
+                "the 64x64 texture UV space must not be scaled by the project's 16x16 model resolution");
+    }
+
+    @Test
     void combinesCoplanarTrianglesIntoOneDisplayPlane() throws Exception {
         String project = """
                 {"elements":[{"type":"mesh","uuid":"mesh-a","origin":[0,0,0],
@@ -70,7 +100,7 @@ class BlockbenchMeshBakerTest {
         ImageIO.write(source, "png", bytes);
 
         BlockbenchMeshBaker.Result baked = BlockbenchMeshBaker.bake(
-                meshes, Map.of(-1, bytes.toByteArray()), 16, 16,
+                meshes, Map.of(-1, bytes.toByteArray()), Map.of(), 16, 16,
                 "test", "quad", 0);
 
         assertEquals(2, BlockbenchMesh.triangulate(meshes.get(0)).size());
@@ -96,7 +126,7 @@ class BlockbenchMeshBakerTest {
         ImageIO.write(source, "png", bytes);
 
         BlockbenchMeshBaker.Result baked = BlockbenchMeshBaker.bake(
-                meshes, Map.of(-1, bytes.toByteArray()), 16, 16,
+                meshes, Map.of(-1, bytes.toByteArray()), Map.of(), 16, 16,
                 "test", "mesh", 0);
         byte[] png = baked.images().get("mesh_mesh_0");
         assertNotNull(png);

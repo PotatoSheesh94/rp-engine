@@ -78,7 +78,9 @@ public final class ConfigMigrations {
                     ConfigMigrations::bedrockExport),
             new Migration(12, "added glyphs.first, which moves icons out of the characters Bedrock draws its own"
                     + " buttons with",
-                    ConfigMigrations::glyphs)
+                    ConfigMigrations::glyphs),
+            new Migration(13, "disabled upstream telemetry and the upstream update checker by default",
+                    ConfigMigrations::disableUpstreamServices)
     );
 
     /** The version a fully migrated file says it is at. */
@@ -533,6 +535,36 @@ public final class ConfigMigrations {
                 "  first: \"E000\"",
                 "");
         return (text.endsWith("\n") || text.isEmpty() ? text : text + "\n") + section;
+    }
+
+
+    /**
+     * 13: This independent fork must not silently send usage heartbeats to
+     * ResourcePack AI or query the upstream SpigotMC listing. A previous
+     * config's true values were shipped defaults, not informed opt-ins.
+     */
+    static String disableUpstreamServices(String text, YamlConfiguration parsed) {
+        String updated = text;
+        java.util.regex.Matcher telemetry = Pattern
+                .compile("(?ms)(^telemetry:[ \\t]*\\n)(.*?)(?=^[^\\s#]|\\z)")
+                .matcher(updated);
+        if (telemetry.find()) {
+            String block = telemetry.group(2).replaceFirst(
+                    "(?m)^([ \\t]+enabled:[ \\t]*)true([ \\t]*(?:#.*)?)$",
+                    "$1false$2");
+            updated = updated.substring(0, telemetry.start())
+                    + telemetry.group(1) + block + updated.substring(telemetry.end());
+        } else {
+            updated += (updated.endsWith("\\n") ? "" : "\\n")
+                    + "\\ntelemetry:\\n  enabled: false\\n";
+        }
+        updated = updated.replaceFirst(
+                "(?m)^update-check:[ \\t]*true([ \\t]*(?:#.*)?)$",
+                "update-check: false$1");
+        if (!parsed.contains("update-check")) {
+            updated += (updated.endsWith("\\n") ? "" : "\\n") + "update-check: false\\n";
+        }
+        return updated;
     }
 
     /** The indentation of the first key under the section whose line ends at {@code from}. */

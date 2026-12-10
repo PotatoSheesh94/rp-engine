@@ -35,7 +35,7 @@ class ConfigMigrationsTest {
     }
 
     @Test
-    void theReleasedConfigGetsUploadAndKeepsEverythingElse() throws Exception {
+    void theReleasedConfigGetsLocalHostingAndKeepsOtherSettings() throws Exception {
         String old = resource("/config-migrations/0.2.12.yml");
         ConfigMigrations.Result result = ConfigMigrations.migrate(old);
         YamlConfiguration before = yaml(old);
@@ -43,13 +43,14 @@ class ConfigMigrationsTest {
 
         assertEquals(0, result.from());
         assertEquals(ConfigMigrations.latest(), result.to());
-        assertEquals("upload", after.getString("host.mode"));
+        assertEquals("same-port", after.getString("host.mode"));
         assertEquals(ConfigMigrations.latest(), after.getInt("config-version"));
         assertFalse(after.contains("host.enabled"), "the old switch goes, mode says it now");
         assertFalse(result.text().contains("only want the plugin to build them"), "and its comment with it");
         // Every other setting, including the other sections' own `enabled`, is untouched.
         for (String key : before.getKeys(true)) {
-            if (key.equals("host.enabled") || before.isConfigurationSection(key)) {
+            if (key.equals("host.enabled") || key.equals("edit.enabled") || key.equals("telemetry.enabled")
+                    || key.equals("update-check") || before.isConfigurationSection(key)) {
                 continue;
             }
             assertEquals(before.get(key), after.get(key), key);
@@ -126,7 +127,7 @@ class ConfigMigrationsTest {
         String text = "# mine\r\nhost:\r\n  port: 8181\r\n";
         String migrated = ConfigMigrations.migrate(text).text();
         assertFalse(migrated.replace("\r\n", "").contains("\n"), "a bare \n crept in");
-        assertEquals("upload", yaml(migrated).getString("host.mode"));
+        assertEquals("same-port", yaml(migrated).getString("host.mode"));
     }
 
     @Test

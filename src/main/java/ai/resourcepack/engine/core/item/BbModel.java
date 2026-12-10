@@ -213,9 +213,9 @@ public final class BbModel {
      * and dropping it meant its animator was skipped: animating the body
      * moved nothing.
      *
-     * <p>A cube uuid that resolves to nothing was a mesh, dropped with the
-     * geometry above. It vanishes here rather than pointing at whatever cube
-     * happens to hold that index.
+     * <p>Cube UUIDs resolve to one element index. Mesh UUIDs resolve to every
+     * generated triangle element index, so all faces remain attached to the
+     * source mesh's outliner bone.
      */
     private static Groups groups(JsonObject project, List<JsonObject> elements,
                                  Map<String, List<Integer>> meshIndices) {
@@ -252,7 +252,7 @@ public final class BbModel {
 
     private static final class Groups {
         final JsonArray groups = new JsonArray();
-        /** Node uuid -> its index in {@link #groups}, or -1 for one that holds no cubes. */
+        /** Node uuid -> its index in {@link #groups}, or -1 for one that holds no geometry directly. */
         final Map<String, Integer> indexOfNode = new LinkedHashMap<>();
     }
 
@@ -260,7 +260,7 @@ public final class BbModel {
                              Map<String, JsonObject> boneData, Groups out, int parent) {
         for (JsonElement raw : nodes) {
             if (!raw.isJsonObject()) {
-                // A bare string in the outliner is a loose cube, which is
+                // A bare string in the outliner is a loose geometry element, which is
                 // already in the element list and belongs to no bone.
                 continue;
             }

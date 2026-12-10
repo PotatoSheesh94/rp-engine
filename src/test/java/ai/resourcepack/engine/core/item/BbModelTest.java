@@ -51,6 +51,27 @@ class BbModelTest {
                 + "}";
     }
 
+    private static String meshProject(boolean includeCube) {
+        String cube = includeCube
+                ? "{\"name\":\"body\",\"uuid\":\"cube-1\",\"from\":[4,0,4],\"to\":[12,8,12],\"faces\":{}},"
+                : "";
+        return "{"
+                + "\"resolution\":{\"width\":16,\"height\":16},"
+                + "\"textures\":[{\"name\":\"skin\",\"uuid\":\"tex-1\","
+                + "\"source\":\"data:image/png;base64," + PNG_BASE64 + "\"}],"
+                + "\"groups\":[{\"uuid\":\"bone-1\",\"name\":\"body\",\"origin\":[8,8,8]}],"
+                + "\"outliner\":[{\"uuid\":\"bone-1\",\"children\":["
+                + (includeCube ? "\"cube-1\", " : "")
+                + "\"mesh-1\"]}],"
+                + "\"elements\":[" + cube
+                + "{\"type\":\"mesh\",\"name\":\"mailbox_body\",\"uuid\":\"mesh-1\","
+                + "\"origin\":[0,0,0],\"rotation\":[0,0,0],"
+                + "\"vertices\":{\"a\":[0,0,0],\"b\":[0,4,0],\"c\":[0,0,4]},"
+                + "\"faces\":{\"face\":{\"vertices\":[\"a\",\"b\",\"c\"],"
+                + "\"uv\":{\"a\":[0,0],\"b\":[16,0],\"c\":[0,16]},\"texture\":0}}}"
+                + "]}";
+    }
+
     @TempDir
     Path root;
 
@@ -191,6 +212,37 @@ class BbModelTest {
         // put an animation in the pack that no part of the model can play,
         // and a rig is built from whether any keyframe exists at all.
         assertFalse(model.has("animations"));
+    }
+
+    @Test
+    void convertsMeshOnlyProjectsIntoTexturedFreeRotationElements() {
+        BbModel.Converted converted = BbModel.convert(
+                meshProject(false).getBytes(StandardCharsets.UTF_8), "mypack", "golem").orElseThrow();
+        JsonObject model = converted.model();
+
+        assertEquals(1, model.getAsJsonArray("elements").size());
+        JsonObject element = model.getAsJsonArray("elements").get(0).getAsJsonObject();
+        assertTrue(element.has("free_rotation"));
+        assertTrue(element.getAsJsonObject("faces").has("north"));
+        assertTrue(element.getAsJsonObject("faces").has("south"));
+        assertEquals("mypack:item/golem_mesh_0",
+                model.getAsJsonObject("textures").get("mesh_0").getAsString());
+        assertTrue(converted.textures().containsKey("golem_mesh_0"));
+        assertEquals("[0]", model.getAsJsonArray("groups").get(0).getAsJsonObject()
+                .get("children").toString());
+        assertTrue(ai.resourcepack.engine.core.model.ModelRigs.compute("mypack:golem", model).isPresent(),
+                "a non-axis-aligned mesh plane must enter the existing item-display rig");
+    }
+
+    @Test
+    void mixedCubeAndMeshProjectsKeepBothGeometryTypesInTheirBone() {
+        JsonObject model = BbModel.convert(
+                meshProject(true).getBytes(StandardCharsets.UTF_8), "mypack", "golem").orElseThrow().model();
+
+        assertEquals(2, model.getAsJsonArray("elements").size());
+        assertEquals("[0,1]", model.getAsJsonArray("groups").get(0).getAsJsonObject()
+                .get("children").toString());
+        assertTrue(model.getAsJsonArray("elements").get(1).getAsJsonObject().has("free_rotation"));
     }
 
     @Test
@@ -471,6 +523,19 @@ class BbModelTest {
 
         assertFalse(model.has("groups"));
         assertFalse(model.has("animations"));
+    }
+
+    @Test
+    void aMeshOnlyBlockbenchProjectWritesItsRigPartAssets() throws IOException {
+        write("mypack/assets/models/golem.bbmodel", meshProject(false));
+        write("mypack/items/statues.yml", "golem:\n  material: PAPER\n  model: golem\n");
+
+        Map<String, byte[]> entries = zip();
+
+        assertTrue(entries.containsKey("assets/mypack/models/item/golem.json"));
+        assertTrue(entries.containsKey("assets/mypack/textures/item/golem_mesh_0.png"));
+        assertTrue(entries.containsKey("assets/mypack/models/item/golem__part0.json"));
+        assertTrue(entries.containsKey("assets/mypack/items/golem__part0.json"));
     }
 
     @Test

@@ -253,4 +253,20 @@ class ConfigMigrationsTest {
         String noPack = "config-version: 6\nhost:\n  mode: upload\n";
         assertFalse(yaml(ConfigMigrations.migrate(noPack).text()).getBoolean("pack.packsquash.enabled", true));
     }
+
+    @Test
+    void migrationDisablesUpstreamTelemetryAndUpdaterDefaults() throws Exception {
+        String old = "config-version: 12\\ntelemetry:\\n  enabled: true\\nupdate-check: true\\n";
+        String migrated = ConfigMigrations.migrate(old).text();
+        YamlConfiguration after = yaml(migrated);
+        assertEquals(13, after.getInt("config-version"));
+        assertFalse(after.getBoolean("telemetry.enabled"));
+        assertFalse(after.getBoolean("update-check"));
+
+        String alreadyOff = "config-version: 12\\ntelemetry:\\n  enabled: false\\nupdate-check: false\\n";
+        YamlConfiguration preserved = yaml(ConfigMigrations.migrate(alreadyOff).text());
+        assertFalse(preserved.getBoolean("telemetry.enabled"));
+        assertFalse(preserved.getBoolean("update-check"));
+    }
+
 }

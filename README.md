@@ -1,7 +1,7 @@
 # Potato Engine
 
 **Potato Engine** is a Paper-only custom content and resource-pack engine, forked from
-[ResourcePack AI RP Engine](https://github.com/ResourcePackAI/rp-engine) and independently
+[ResourcePack AI RP Engine](https://github.com/resourcepack-ai/rp-engine) and independently
 maintained at [PotatoSheesh94/rp-engine](https://github.com/PotatoSheesh94/rp-engine).
 
 It provides custom items, blocks, placeable furniture, animated model rigs, player emotes,
@@ -107,5 +107,5 @@ namespace with a documented migration path.
 
 This project is a modified fork of ResourcePack AI RP Engine. The upstream project and its
 contributors retain their original copyright. Changes in this fork are marked in Git history
-and distributed under the upstream **GPL-3.0-or-later** license. See [LICENSE](LICENSE) and
+and distributed under the upstream **GPL-3.0** license. See [LICENSE](LICENSE) and
 [FORK_NOTICE.md](FORK_NOTICE.md).

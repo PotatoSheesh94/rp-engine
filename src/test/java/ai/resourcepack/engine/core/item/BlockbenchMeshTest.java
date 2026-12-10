@@ -84,6 +84,33 @@ class BlockbenchMeshTest {
     }
 
     @Test
+    void triangulatesConcavePolygonWithoutChangingCornerAttributes() {
+        String source = """
+                {"textures":[{"uuid":"tex-a"}],
+                 "elements":[{"type":"mesh","uuid":"concave","vertices":{
+                   "a":[0,0,0],"b":[3,0,0],"c":[3,3,0],"d":[1.5,1,0],"e":[0,3,0]},
+                   "faces":{"f":{"vertices":["a","b","c","d","e"],
+                     "uv":{"a":[0,0],"b":[30,0],"c":[30,30],"d":[15,10],"e":[0,30]},
+                     "texture":"tex-a"}}}]}
+                """;
+        BlockbenchMesh.Mesh mesh = BlockbenchMesh.read(JsonParser.parseString(source).getAsJsonObject()).get(0);
+        List<BlockbenchMesh.Triangle> triangles = BlockbenchMesh.triangulate(mesh);
+        assertEquals(3, triangles.size());
+        for (BlockbenchMesh.Triangle triangle : triangles) {
+            assertEquals("concave", triangle.meshUuid());
+            assertEquals(0, triangle.texture());
+            assertNotNull(triangle.a().uv());
+            assertNotNull(triangle.b().uv());
+            assertNotNull(triangle.c().uv());
+            assertEquals(1, Math.signum(
+                    (triangle.b().position().x() - triangle.a().position().x())
+                    * (triangle.c().position().y() - triangle.a().position().y())
+                    - (triangle.b().position().y() - triangle.a().position().y())
+                    * (triangle.c().position().x() - triangle.a().position().x())));
+        }
+    }
+
+    @Test
     void ignoresMalformedFacesWithoutDiscardingOtherValidFaces() {
         String source = """
                 {"elements":[{"type":"mesh","vertices":{"a":[0,0,0],"b":[1,0,0],"c":[0,1,0]},

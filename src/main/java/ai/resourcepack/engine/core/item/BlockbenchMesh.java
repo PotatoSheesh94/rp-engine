@@ -41,12 +41,37 @@ public final class BlockbenchMesh {
     private BlockbenchMesh() {}
 
     /**
-     * Fan-triangulates each face into renderer-independent triangles.
-     *
-     * <p>The source corner order, winding, per-corner UVs, texture slot, and
-     * mesh/group identity are retained. Fan triangulation is valid for convex
-     * polygons; concave polygons require an ear-clipping tessellator.
+     * Triangulates Blockbench polygons into renderer-independent triangles.
+     * Ear clipping handles simple concave polygons as well as convex ones.
+     * Corner order, winding, UVs, texture slot, and source identity survive.
+     * Degenerate or self-intersecting faces are skipped rather than emitting
+     * geometry that can explode in a client renderer.
      */
+    public static List<Triangle> triangulate(Mesh mesh) {
+        if (mesh == null) return List.of();
+        List<Triangle> result = new ArrayList<>();
+        for (Face face : mesh.faces()) {
+            List<Corner> corners = new ArrayList<>();
+            for (String vertex : face.vertices()) {
+                Corner resolved = corner(mesh, face, vertex);
+                if (resolved == null) {
+                    corners.clear();
+                    break;
+                }
+                corners.add(resolved);
+            }
+            if (corners.size() < 3) continue;
+            List<Integer> polygon = triangulateFace(corners);
+            for (int i = 0; i + 2 < polygon.size(); i += 3) {
+                result.add(new Triangle(mesh.uuid(), mesh.groupUuid(), face.texture(),
+                        corners.get(polygon.get(i)), corners.get(polygon.get(i + 1)),
+                        corners.get(polygon.get(i + 2))));
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    /** Compatibility helper for callers that know their faces are convex. */
     public static List<Triangle> fanTriangulate(Mesh mesh) {
         if (mesh == null) return List.of();
         List<Triangle> result = new ArrayList<>();
@@ -64,6 +89,86 @@ public final class BlockbenchMesh {
             }
         }
         return List.copyOf(result);
+    }
+
+    private static List<Integer> triangulateFace(List<Corner> corners) {
+        int count = corners.size();
+        double nx = 0, ny = 0, nz = 0;
+        for (int i = 0; i < count; i++) {
+            Vec3 a = corners.get(i).position();
+            Vec3 b = corners.get((i + 1) % count).position();
+            nx += (a.y() - b.y()) * (a.z() + b.z());
+            ny += (a.z() - b.z()) * (a.x() + b.x());
+            nz += (a.x() - b.x()) * (a.y() + b.y());
+        }
+        int drop = Math.abs(nx) >= Math.abs(ny) && Math.abs(nx) >= Math.abs(nz) ? 0
+                : Math.abs(ny) >= Math.abs(nz) ? 1 : 2;
+        if (Math.max(Math.abs(nx), Math.max(Math.abs(ny), Math.abs(nz))) < 1.0e-10) {
+            return List.of();
+        }
+        double[][] points = new double[count][2];
+        for (int i = 0; i < count; i++) {
+            Vec3 p = corners.get(i).position();
+            points[i] = drop == 0 ? new double[]{p.y(), p.z()}
+                    : drop == 1 ? new double[]{p.x(), p.z()} : new double[]{p.x(), p.y()};
+        }
+        double area = 0;
+        for (int i = 0; i < count; i++) {
+            double[] a = points[i], b = points[(i + 1) % count];
+            area += a[0] * b[1] - b[0] * a[1];
+        }
+        if (Math.abs(area) < 1.0e-10) return List.of();
+        double orientation = Math.signum(area);
+        List<Integer> remaining = new ArrayList<>();
+        for (int i = 0; i < count; i++) remaining.add(i);
+        List<Integer> triangles = new ArrayList<>((count - 2) * 3);
+        int guard = count * count;
+        while (remaining.size() > 3 && guard-- > 0) {
+            boolean clipped = false;
+            for (int i = 0; i < remaining.size(); i++) {
+                int prev = remaining.get((i + remaining.size() - 1) % remaining.size());
+                int curr = remaining.get(i);
+                int next = remaining.get((i + 1) % remaining.size());
+                if (cross(points[prev], points[curr], points[next]) * orientation <= 1.0e-10) {
+                    continue;
+                }
+                boolean contains = false;
+                for (int candidate : remaining) {
+                    if (candidate == prev || candidate == curr || candidate == next) continue;
+                    if (insideTriangle(points[candidate], points[prev], points[curr], points[next],
+                            orientation)) {
+                        contains = true;
+                        break;
+                    }
+                }
+                if (contains) continue;
+                triangles.add(prev);
+                triangles.add(curr);
+                triangles.add(next);
+                remaining.remove(i);
+                clipped = true;
+                break;
+            }
+            if (!clipped) return List.of();
+        }
+        if (remaining.size() == 3) {
+            triangles.add(remaining.get(0));
+            triangles.add(remaining.get(1));
+            triangles.add(remaining.get(2));
+        }
+        return List.copyOf(triangles);
+    }
+
+    private static double cross(double[] a, double[] b, double[] c) {
+        return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    }
+
+    private static boolean insideTriangle(double[] p, double[] a, double[] b, double[] c,
+                                          double orientation) {
+        double ab = cross(a, b, p) * orientation;
+        double bc = cross(b, c, p) * orientation;
+        double ca = cross(c, a, p) * orientation;
+        return ab >= -1.0e-10 && bc >= -1.0e-10 && ca >= -1.0e-10;
     }
 
     private static Corner corner(Mesh mesh, Face face, String vertex) {

@@ -35,7 +35,7 @@ jobs:
         run: node integration/run.mjs
 
       - name: Upload plugin jar
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: PotatoEngine
           path: build/libs/PotatoEngine-*.jar

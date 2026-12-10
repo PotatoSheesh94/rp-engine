@@ -56,7 +56,7 @@ public final class PackBuilder {
      * there is one table and not a literal beside it that can drift.
      */
     public static final int PACK_FORMAT =
-            PackFormats.forVersion(McVersion.of(1, 21, 4)).orElse(46);
+            PackFormats.forVersion(McVersion.of(26, 4)).orElse(104);
 
     /** Namespaced content: {@code <pack>/assets/**} becomes {@code assets/<namespace>/**}. */
     static final String ASSETS = "assets";
@@ -148,12 +148,12 @@ public final class PackBuilder {
     private final List<PackContributor> contributors = new ArrayList<>();
 
     public PackBuilder() {
-        this(PACK_FORMAT, "RP Engine");
+        this(PACK_FORMAT, "Potato Engine");
     }
 
     public PackBuilder(int packFormat, String description) {
         this.packFormat = packFormat;
-        this.description = description == null ? "RP Engine" : description;
+        this.description = description == null ? "Potato Engine" : description;
     }
 
     /**

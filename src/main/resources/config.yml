@@ -159,8 +159,8 @@ distribution:
 telemetry:
   enabled: false
 
-# Nudges you in the console on startup and in chat on join when an update is out.
-update-check: true
+# Upstream SpigotMC update checks are disabled in this fork.
+update-check: false
 
 items:
   # Whether custom items count as their material in VANILLA recipes. A custom

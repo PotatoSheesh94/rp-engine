@@ -2,7 +2,7 @@ plugins {
     id 'org.gradle.toolchains.foojay-resolver-convention' version '0.8.0'
 }
 
-rootProject.name = 'rp-engine'
+rootProject.name = 'potato-engine'
 
 // ai.resourcepack:common, the small library every ResourcePack AI plugin
 // shades in. Built from source when its directory sits beside this one, as it

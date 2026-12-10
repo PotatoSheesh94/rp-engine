@@ -40,6 +40,37 @@ public final class BlockbenchMesh {
 
     private BlockbenchMesh() {}
 
+    /**
+     * Fan-triangulates each face into renderer-independent triangles.
+     *
+     * <p>The source corner order, winding, per-corner UVs, texture slot, and
+     * mesh/group identity are retained. Fan triangulation is valid for convex
+     * polygons; concave polygons require an ear-clipping tessellator.
+     */
+    public static List<Triangle> fanTriangulate(Mesh mesh) {
+        if (mesh == null) return List.of();
+        List<Triangle> result = new ArrayList<>();
+        for (Face face : mesh.faces()) {
+            if (face.vertices().size() < 3) continue;
+            Corner first = corner(mesh, face, face.vertices().get(0));
+            if (first == null) continue;
+            for (int i = 1; i + 1 < face.vertices().size(); i++) {
+                Corner second = corner(mesh, face, face.vertices().get(i));
+                Corner third = corner(mesh, face, face.vertices().get(i + 1));
+                if (second != null && third != null) {
+                    result.add(new Triangle(mesh.uuid(), mesh.groupUuid(), face.texture(),
+                            first, second, third));
+                }
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    private static Corner corner(Mesh mesh, Face face, String vertex) {
+        Vec3 position = mesh.vertices().get(vertex);
+        return position == null ? null : new Corner(vertex, position, face.uvs().get(vertex));
+    }
+
     /** Returns every valid mesh element in source order. Cubes are untouched. */
     public static List<Mesh> read(JsonObject project) {
         if (project == null) return List.of();

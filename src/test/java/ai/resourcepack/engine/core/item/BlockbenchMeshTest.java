@@ -60,6 +60,30 @@ class BlockbenchMeshTest {
     }
 
     @Test
+    void fanTriangulationPreservesPolygonWindingUvsAndTextureSlot() {
+        String source = """
+                {"textures":[{"uuid":"tex-a"}],
+                 "elements":[{"type":"mesh","uuid":"mesh-a","vertices":{
+                   "a":[0,0,0],"b":[2,0,0],"c":[2,2,0],"d":[1,3,0],"e":[0,2,0]},
+                   "faces":{"poly":{"vertices":["a","b","c","d","e"],
+                     "uv":{"a":[0,0],"b":[16,0],"c":[16,16],"d":[8,24],"e":[0,16]},
+                     "texture":"tex-a"}}}]}
+                """;
+        BlockbenchMesh.Mesh mesh = BlockbenchMesh.read(JsonParser.parseString(source).getAsJsonObject()).get(0);
+        List<BlockbenchMesh.Triangle> triangles = BlockbenchMesh.fanTriangulate(mesh);
+        assertEquals(3, triangles.size());
+        assertEquals("a", triangles.get(0).a().vertex());
+        assertEquals("b", triangles.get(0).b().vertex());
+        assertEquals("c", triangles.get(0).c().vertex());
+        assertEquals("a", triangles.get(2).a().vertex());
+        assertEquals("d", triangles.get(2).b().vertex());
+        assertEquals("e", triangles.get(2).c().vertex());
+        assertEquals(new BlockbenchMesh.Uv(8,24), triangles.get(2).b().uv());
+        assertEquals(0, triangles.get(1).texture());
+        assertEquals("mesh-a", triangles.get(0).meshUuid());
+    }
+
+    @Test
     void ignoresMalformedFacesWithoutDiscardingOtherValidFaces() {
         String source = """
                 {"elements":[{"type":"mesh","vertices":{"a":[0,0,0],"b":[1,0,0],"c":[0,1,0]},

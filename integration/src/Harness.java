@@ -279,7 +279,7 @@ public final class Harness extends JavaPlugin implements Listener {
         int y = 70;
         int z = 500;
         world.getChunkAt(x >> 4, z >> 4).load(true);
-        Biome originally = world.getBiome(x, y, z);
+        Biome originally = storedBiome(world, x, y, z);
 
         LiquidPools.Pool pool = pools.add(id("testpack:acid"), world.getName(),
                 new int[] {x, y, z}, new int[] {x + 9, y + 4, z + 9});
@@ -297,8 +297,8 @@ public final class Harness extends JavaPlugin implements Listener {
                 + storedBiome(world, x, y, z).getKey() + " / "
                 + storedBiome(world, x + 5, y + 2, z + 5).getKey() + " / "
                 + storedBiome(world, x + 9, y + 4, z + 9).getKey());
-        check("the middle is tinted", world.getBiome(x + 5, y + 2, z + 5) == tint);
-        check("a cell well outside is untouched", world.getBiome(x + 40, y, z + 40) != tint);
+        check("the middle is tinted", storedBiome(world, x + 5, y + 2, z + 5) == tint);
+        check("a cell well outside is untouched", storedBiome(world, x + 40, y, z + 40) != tint);
 
         check("a point inside the box resolves to the liquid",
                 liquids.at(new Location(world, x + 3, y + 1, z + 3))
@@ -318,7 +318,7 @@ public final class Harness extends JavaPlugin implements Listener {
                         && p.was().isEmpty()));
 
         biomes.restore(world, x, y, z, x + 9, y + 4, z + 9, originally);
-        check("clearing puts the biome back", world.getBiome(x + 5, y + 2, z + 5) == originally);
+        check("clearing puts the biome back", storedBiome(world, x + 5, y + 2, z + 5) == originally);
 
         check("an untinted liquid paints nothing",
                 biomes.paint(world, x, y, z, x + 1, y + 1, z + 1, id("testpack:plain")).isEmpty());

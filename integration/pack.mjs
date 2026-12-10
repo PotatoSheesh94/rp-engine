@@ -1,5 +1,4 @@
-// The content pack every integration run puts on its server: the Paper
-// harness (run.mjs) and the Folia session (folia/run.mjs) alike.
+// The content pack used by the Paper 26.4 integration harness.
 
 /**
  * An animated Blockbench project, so the animation events have something to

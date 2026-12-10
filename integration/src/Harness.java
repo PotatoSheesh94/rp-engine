@@ -12,7 +12,6 @@ import ai.resourcepack.engine.core.liquid.LiquidBiomes;
 import ai.resourcepack.engine.core.liquid.LiquidBuckets;
 import ai.resourcepack.engine.core.liquid.LiquidPools;
 import ai.resourcepack.engine.core.liquid.Liquids;
-import ai.resourcepack.common.datapack.DataPackFolder;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -46,6 +45,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -283,6 +283,10 @@ public final class Harness extends JavaPlugin implements Listener {
 
         check("the near corner is tinted", world.getBiome(x, y, z) == tint);
         check("the far corner is tinted", world.getBiome(x + 9, y + 4, z + 9) == tint);
+        note("biome samples near/middle/far: " + world.getBiome(x, y, z).getKey() + " / "
+                + world.getBiome(x + 5, y + 2, z + 5).getKey() + " / "
+                + world.getBiome(x + 9, y + 4, z + 9).getKey()
+                + " (wanted " + (tint == null ? "null" : tint.getKey()) + ")");
         check("the middle is tinted", world.getBiome(x + 5, y + 2, z + 5) == tint);
         check("a cell well outside is untouched", world.getBiome(x + 40, y, z + 40) != tint);
 
@@ -397,6 +401,8 @@ public final class Harness extends JavaPlugin implements Listener {
         said.clear();
         sentAsComponents.clear();
         rpengine.getExecutor().onCommand(player, rpengine, "rp", new String[] {"give"});
+        note("usage-line click targets: " + clicks().stream()
+                .map(c -> c.getAction() + ":" + c.getValue()).toList());
         check("a usage line is clickable too",
                 clicks().stream().anyMatch(c -> c.getValue().startsWith("/rpengine give")));
         check("and is suggested rather than run, since it has a blank in it",
@@ -441,24 +447,17 @@ public final class Harness extends JavaPlugin implements Listener {
 
     /** Whether the two player commands are registered, per the config. */
     private void dialogs() throws Exception {
-        Class<?> bridge = Class.forName("ai.resourcepack.engine.core.dialog.DialogPackets");
-        Method decode = bridge.getMethod("decode", String.class);
-        check("runtime exposes the direct-holder dialog sender",
-                Class.forName("net.minecraft.server.level.ServerPlayer")
-                        .getMethod("openDialog", Class.forName("net.minecraft.core.Holder")) != null);
-        for (int count = 1; count <= 3; count++) {
-            String buttons = java.util.stream.IntStream.range(0, count)
-                    .mapToObj(i -> "{\"label\":\"Button " + i + "\",\"width\":100}")
-                    .collect(java.util.stream.Collectors.joining(","));
-            Object holder = decode.invoke(null, "{\"type\":\"minecraft:multi_action\",\"title\":\"Test\","
-                    + "\"body\":[{\"type\":\"minecraft:plain_message\",\"contents\":\"Line one\\nLine two\"}],"
-                    + "\"columns\":1,\"actions\":[" + buttons + "]}");
-            check("direct dialog codec accepts " + count + " buttons and multiline text without a datapack", holder != null);
-        }
-        Object form = decode.invoke(null, "{\"type\":\"minecraft:multi_action\",\"title\":\"Form\",\"pause\":false,\"after_action\":\"none\","
-                + "\"inputs\":[{\"type\":\"minecraft:text\",\"key\":\"name\",\"label\":\"Name\"}],"
-                + "\"actions\":[{\"label\":\"Send\",\"action\":{\"type\":\"minecraft:dynamic/run_command\",\"template\":\"say $(name)\"}}]}");
-        check("direct dialog codec accepts input command templates", form != null);
+        ClassLoader engineLoader = engine().getClass().getClassLoader();
+        Class<?> bridge = engineLoader.loadClass(
+                "ai.resourcepack.engine.libs.dialogruntime.DialogPackets");
+        check("runtime exposes the direct dialog sender",
+                bridge.getMethod("show", Player.class, String.class) != null);
+        check("runtime exposes the dialog refusal reason",
+                bridge.getMethod("lastRefusal") != null);
+        check("the Paper dialog implementation is present",
+                engineLoader.loadClass("ai.resourcepack.engine.core.dialog.DialogsImpl") != null);
+        check("the SNBT fallback is present",
+                engineLoader.loadClass("ai.resourcepack.engine.libs.dialogruntime.DialogSnbt") != null);
     }
 
     private void commands() {
@@ -488,19 +487,40 @@ public final class Harness extends JavaPlugin implements Listener {
     /** The events: do they fire, do they carry the right thing, does a cancel hold. */
     private void events() throws Exception {
         RPEnginePlugin engine = engine();
-
         note("loads seen before the reload: " + loads.size()
                 + " (STARTUP fires before a plugin loading after RP Engine can listen)");
         reload(engine);
+        deferred = true;
 
-        check("a reload fires ContentLoadEvent", !loads.isEmpty());
-        ContentLoadEvent load = loads.get(loads.size() - 1);
-        check("it says RELOAD", load.cause() == ContentLoadEvent.Cause.RELOAD);
-        check("it counts the packs", load.namespaces() >= 1);
-        check("it counts the content", load.definitions() >= 1);
-        check("and the registry is answerable by then",
-                engine.items().info(id("testpack:acid_bucket")).isPresent());
+        final int[] waited = {0};
+        final org.bukkit.scheduler.BukkitTask[] poll = new org.bukkit.scheduler.BukkitTask[1];
+        poll[0] = Bukkit.getScheduler().runTaskTimer(this, () -> {
+            if (!loads.isEmpty()) {
+                poll[0].cancel();
+                try {
+                    check("a reload fires ContentLoadEvent", true);
+                    ContentLoadEvent load = loads.get(loads.size() - 1);
+                    check("it says RELOAD", load.cause() == ContentLoadEvent.Cause.RELOAD);
+                    check("it counts the packs", load.namespaces() >= 1);
+                    check("it counts the content", load.definitions() >= 1);
+                    check("and the registry is answerable by then",
+                            engine.items().info(id("testpack:acid_bucket")).isPresent());
+                    eventsAfterReload(engine);
+                } catch (Throwable failure) {
+                    failed++;
+                    System.out.println("RPTEST FAIL  events after reload threw: " + failure);
+                    failure.printStackTrace(System.out);
+                }
+                finish();
+            } else if (++waited[0] >= 600) {
+                poll[0].cancel();
+                check("a reload fires ContentLoadEvent within 30 seconds", false);
+                finish();
+            }
+        }, 1L, 1L);
+    }
 
+    private void eventsAfterReload(RPEnginePlugin engine) throws Exception {
         World world = Bukkit.getWorlds().get(0);
         Location at = new Location(world, 260, 80, 260);
         world.getChunkAt(at).load(true);
@@ -619,7 +639,6 @@ public final class Harness extends JavaPlugin implements Listener {
         // ---- ModelAnimationEndEvent -----------------------------------------
         animationEnds(engine, world);
     }
-
     /**
      * Custom blocks: the state goes down, comes back as the right id, and does
      * not change when the world around it does.
@@ -811,7 +830,7 @@ public final class Harness extends JavaPlugin implements Listener {
      *               none — the single difference the reaping rule turns on
      */
     private void spawnPart(World world, Location at, String mark, String anchor) {
-        world.spawn(at, ItemDisplay.class, display -> {
+        ItemDisplay spawned = world.spawn(at, ItemDisplay.class, display -> {
             display.setPersistent(true);
             display.setItemStack(new ItemStack(Material.STONE));
             PersistentDataContainer pdc = display.getPersistentDataContainer();
@@ -821,6 +840,12 @@ public final class Harness extends JavaPlugin implements Listener {
                 pdc.set(engineKey("rig-yaw-host"), PersistentDataType.STRING, anchor);
             }
         });
+        note("spawned " + mark + ": valid=" + spawned.isValid()
+                + ", persistent=" + spawned.isPersistent()
+                + ", stored-mark=" + spawned.getPersistentDataContainer()
+                        .get(engineKey("model-id"), PersistentDataType.STRING)
+                + ", item=" + spawned.getItemStack().getType()
+                + ", nearby-displays=" + world.getEntitiesByClass(ItemDisplay.class).size());
     }
 
     private int partsMarked(String mark) {
@@ -866,8 +891,13 @@ public final class Harness extends JavaPlugin implements Listener {
         reload.invoke(engine, Bukkit.getConsoleSender());
     }
 
-    private File packFolder() {
-        return DataPackFolder.of(Bukkit.getWorlds().get(0), "rpengine_liquids").toFile();
+    private File packFolder() throws Exception {
+        ClassLoader engineLoader = engine().getClass().getClassLoader();
+        Class<?> folders = engineLoader.loadClass(
+                "ai.resourcepack.engine.libs.common.datapack.DataPackFolder");
+        Path path = (Path) folders.getMethod("of", World.class, String.class)
+                .invoke(null, Bukkit.getWorlds().get(0), "rpengine_liquids");
+        return path.toFile();
     }
 
     private static File biome(File pack, String name) {

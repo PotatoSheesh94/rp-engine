@@ -1,15 +1,15 @@
 name: RPEngine
 main: ai.resourcepack.engine.RPEnginePlugin
 version: ${version}
-api-version: '1.19'
-description: Custom items, models, sounds, icons, screens, recipes and emotes.
-author: ResourcePack AI
+api-version: '26.4'
+description: Potato Engine, a Paper 26.4 custom content and resource pack engine.
+author: PotatoSheesh
 folia-supported: true
 softdepend: [Geyser-Spigot, PlaceholderAPI, MythicMobs, WorldGuard, Citizens]
 
 commands:
   rpengine:
-    description: Manage RP Engine content.
+    description: Manage Potato Engine content.
     usage: /<command> <reload|info|bundles|items|item|give|blocks|models|adjust|purge|sounds|sound|music|scoreboard|icons|say|effects|effect|vfx|cast|transitions|transition|screens|screen|hud|shaders|shader|dialogs|dialog|var|page|slot|click|run|quick|recipes|emote|emotes|entities|spawn|egg|spawner|bind|unbind|liquid|vehicles|vehicle|objects|object|armor|cosmetic|edit|sync|distribute|push>
     aliases: [rpe, rp]
     # No permission on the command itself. Each subcommand checks its

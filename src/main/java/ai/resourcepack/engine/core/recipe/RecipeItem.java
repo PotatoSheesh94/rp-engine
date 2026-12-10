@@ -125,7 +125,7 @@ final class RecipeItem {
      */
     RecipeChoice exact() {
         return custom != null || stack.hasItemMeta()
-                ? new RecipeChoice.ExactChoice(stack.clone())
+                ? RecipeChoice.exactChoice(stack.clone())
                 : new RecipeChoice.MaterialChoice(material);
     }
 

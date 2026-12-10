@@ -9,9 +9,7 @@ import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.meta.ItemMeta;
 
-import java.nio.charset.StandardCharsets;
 import java.util.Locale;
-import java.util.UUID;
 
 /**
  * Below 1.20.5: four options say why they did nothing, and modifiers take the
@@ -48,7 +46,6 @@ final class LegacyItemComponents implements ItemComponents {
     }
 
     @Override
-    @SuppressWarnings("deprecation")
     public boolean modifier(ItemMeta meta, Attribute attribute, NamespacedKey id,
                             double amount, AttributeModifier.Operation operation, String slot) {
         String written = slot.toLowerCase(Locale.ROOT);
@@ -56,16 +53,9 @@ final class LegacyItemComponents implements ItemComponents {
         if (single == null && !isEverywhere(written)) {
             return false;
         }
-        // The old constructor is keyed by UUID rather than by name, and the
-        // UUID has to be stable: two modifiers on one item must not collide,
-        // and the same item given twice must not stack its own bonus. Derived
-        // from the key the modern arm uses, so both arms agree on identity
-        // without either needing to know about the other.
-        UUID uuid = UUID.nameUUIDFromBytes(id.toString().getBytes(StandardCharsets.UTF_8));
-        String name = id.getKey();
-        meta.addAttributeModifier(attribute, single == null
-                ? new AttributeModifier(uuid, name, amount, operation)
-                : new AttributeModifier(uuid, name, amount, operation, single));
+        org.bukkit.inventory.EquipmentSlotGroup group = single == null
+                ? org.bukkit.inventory.EquipmentSlotGroup.ANY : single.getGroup();
+        meta.addAttributeModifier(attribute, new AttributeModifier(id, amount, operation, group));
         return true;
     }
 

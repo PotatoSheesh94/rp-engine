@@ -199,9 +199,9 @@ public final class BbModel {
     /**
      * The outliner, flattened into the bone list a rig is built from.
      *
-     * <p>Blockbench nests; this list does not. Every named node holding cubes
-     * becomes one entry with its DIRECT cube children, which is what studio
-     * does and therefore what {@code ModelRigs} expects.
+     * <p>Blockbench nests; this list does not. Every named node holding model
+     * elements becomes one entry with its DIRECT geometry children, which is
+     * what {@code ModelRigs} expects.
      *
      * <p><strong>The list is flat and the tree is not lost</strong>: each entry
      * names its {@code parent}, and {@code ModelRigs} composes a part's whole
@@ -209,7 +209,7 @@ public final class BbModel {
      * carry the arms inside it. It was genuinely lost until 0.43.0, on both
      * sides, which is why a nested rig animated wrongly from a push too.
      *
-     * <p>Every NAMED node is a group, including one holding no cubes of its
+     * <p>Every NAMED node is a group, including one holding no geometry of its
      * own. A bone that only holds other bones is how a rig is usually built,
      * and dropping it meant its animator was skipped: animating the body
      * moved nothing.

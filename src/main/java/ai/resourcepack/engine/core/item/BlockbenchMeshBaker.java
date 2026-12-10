@@ -14,18 +14,21 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Converts Blockbench mesh triangles into textured, freely-rotated plane
- * elements. Each plane is a vanilla item-model carrier; its texture contains
- * an alpha mask and the source face's UV-resampled pixels. RPEngine's existing
- * item-display rig applies the full 3D orientation at render time.
+ * Bakes coplanar Blockbench mesh triangles into textured, freely-rotated plane
+ * elements. A plane is a vanilla item-model carrier; its texture contains the
+ * union alpha mask and UV-resampled source pixels for every triangle on it.
+ * RPEngine's item-display rig applies the plane's full 3D orientation.
  *
- * <p>This preserves mesh geometry without asking authors to remodel it as
- * cubes and avoids a client shader dependency. The trade-off is display count:
- * each triangle that needs a free rotation becomes a display part. A future
- * native mesh renderer can replace this carrier without changing the parser.
+ * <p>Coplanar triangles sharing a texture are combined into one carrier, which
+ * keeps ordinary quad meshes from producing two display entities per face.
+ * Non-coplanar surfaces remain separate. This avoids a client shader and does
+ * not ask authors to remodel meshes as cubes. A future native mesh renderer
+ * can replace these carriers without changing the parser or triangulator.
  */
 final class BlockbenchMeshBaker {
     private static final double EPSILON = 1.0e-8;
+    private static final double PLANE_TOLERANCE = 1.0e-4;
+    private static final double NORMAL_TOLERANCE = 0.99999;
     private static final double PLANE_DEPTH = 0.01;
     private static final int MAX_TEXTURE_EDGE = 512;
 
@@ -41,8 +44,51 @@ final class BlockbenchMeshBaker {
         }
     }
 
+    private record Frame(BlockbenchMesh.Vec3 x, BlockbenchMesh.Vec3 y,
+                         BlockbenchMesh.Vec3 normal) {}
+    private record Point2(double x, double y) {}
+    private record ProjectedTriangle(BlockbenchMesh.Triangle source,
+                                      Point2 a, Point2 b, Point2 c) {}
     private record Plane(BlockbenchMesh.Vec3 origin, double width, double height,
-                         double thirdX, double[] angles) {}
+                         double[] angles) {}
+
+    private static final class PlaneGroup {
+        final int texture;
+        final BlockbenchMesh.Vec3 origin;
+        final BlockbenchMesh.Vec3 x;
+        final BlockbenchMesh.Vec3 y;
+        final BlockbenchMesh.Vec3 normal;
+        final List<ProjectedTriangle> triangles = new ArrayList<>();
+        double minX = Double.POSITIVE_INFINITY;
+        double minY = Double.POSITIVE_INFINITY;
+        double maxX = Double.NEGATIVE_INFINITY;
+        double maxY = Double.NEGATIVE_INFINITY;
+
+        PlaneGroup(BlockbenchMesh.Triangle first, Frame frame) {
+            texture = first.texture();
+            origin = first.a().position();
+            x = frame.x();
+            y = frame.y();
+            normal = frame.normal();
+            add(first);
+        }
+
+        void add(BlockbenchMesh.Triangle triangle) {
+            Point2 a = project(triangle.a().position());
+            Point2 b = project(triangle.b().position());
+            Point2 c = project(triangle.c().position());
+            triangles.add(new ProjectedTriangle(triangle, a, b, c));
+            minX = Math.min(minX, Math.min(a.x(), Math.min(b.x(), c.x())));
+            minY = Math.min(minY, Math.min(a.y(), Math.min(b.y(), c.y())));
+            maxX = Math.max(maxX, Math.max(a.x(), Math.max(b.x(), c.x())));
+            maxY = Math.max(maxY, Math.max(a.y(), Math.max(b.y(), c.y())));
+        }
+
+        Point2 project(BlockbenchMesh.Vec3 point) {
+            BlockbenchMesh.Vec3 relative = subtract(point, origin);
+            return new Point2(dot(relative, x), dot(relative, y));
+        }
+    }
 
     private BlockbenchMeshBaker() {}
 
@@ -59,17 +105,18 @@ final class BlockbenchMeshBaker {
         int sequence = 0;
 
         for (BlockbenchMesh.Mesh mesh : meshes) {
-            for (BlockbenchMesh.Triangle triangle : BlockbenchMesh.triangulateTransformed(mesh)) {
-                Plane plane = plane(triangle);
+            List<PlaneGroup> groups = groupPlanes(BlockbenchMesh.triangulateTransformed(mesh));
+            for (PlaneGroup group : groups) {
+                Plane plane = plane(group);
                 if (plane == null) continue;
-                BufferedImage source = sourceImage(triangle.texture(), sourceImages, decoded);
-                byte[] png = png(rasterize(triangle, plane, source, resWidth, resHeight));
+                BufferedImage source = sourceImage(group.texture, sourceImages, decoded);
+                byte[] png = png(rasterize(group, plane, source, resWidth, resHeight));
                 if (png == null) continue;
 
                 String file = name + "_mesh_" + sequence;
                 String key = "mesh_" + sequence;
                 String uuid = (mesh.uuid() == null ? "rpengine_mesh" : mesh.uuid())
-                        + "_triangle_" + sequence;
+                        + "_plane_" + sequence;
                 images.put(file, png);
                 references.put(key, namespace + ":item/" + file);
 
@@ -101,32 +148,56 @@ final class BlockbenchMeshBaker {
         return new Result(elements, images, references, indices);
     }
 
-    private static JsonObject face(String texture) {
-        JsonObject face = new JsonObject();
-        JsonArray uv = new JsonArray();
-        uv.add(0); uv.add(0); uv.add(16); uv.add(16);
-        face.add("uv", uv);
-        face.addProperty("texture", "#" + texture);
-        return face;
+    private static List<PlaneGroup> groupPlanes(List<BlockbenchMesh.Triangle> triangles) {
+        List<PlaneGroup> groups = new ArrayList<>();
+        for (BlockbenchMesh.Triangle triangle : triangles) {
+            Frame frame = frame(triangle);
+            if (frame == null) continue;
+            PlaneGroup match = null;
+            for (PlaneGroup candidate : groups) {
+                if (candidate.texture == triangle.texture() && coplanar(candidate, triangle, frame)) {
+                    match = candidate;
+                    break;
+                }
+            }
+            if (match == null) groups.add(new PlaneGroup(triangle, frame));
+            else match.add(triangle);
+        }
+        return groups;
     }
 
-    private static Plane plane(BlockbenchMesh.Triangle triangle) {
+    private static boolean coplanar(PlaneGroup group, BlockbenchMesh.Triangle triangle, Frame frame) {
+        if (dot(group.normal, frame.normal()) < NORMAL_TOLERANCE) return false;
+        return distanceFromPlane(group, triangle.a().position()) < PLANE_TOLERANCE
+                && distanceFromPlane(group, triangle.b().position()) < PLANE_TOLERANCE
+                && distanceFromPlane(group, triangle.c().position()) < PLANE_TOLERANCE;
+    }
+
+    private static double distanceFromPlane(PlaneGroup group, BlockbenchMesh.Vec3 point) {
+        return Math.abs(dot(subtract(point, group.origin), group.normal));
+    }
+
+    private static Frame frame(BlockbenchMesh.Triangle triangle) {
         BlockbenchMesh.Vec3 a = triangle.a().position();
-        BlockbenchMesh.Vec3 b = triangle.b().position();
-        BlockbenchMesh.Vec3 c = triangle.c().position();
-        BlockbenchMesh.Vec3 ab = subtract(b, a);
+        BlockbenchMesh.Vec3 ab = subtract(triangle.b().position(), a);
         double width = length(ab);
         if (width < EPSILON) return null;
         BlockbenchMesh.Vec3 x = scale(ab, 1.0 / width);
-        BlockbenchMesh.Vec3 ac = subtract(c, a);
-        double thirdX = dot(ac, x);
-        BlockbenchMesh.Vec3 perpendicular = subtract(ac, scale(x, thirdX));
-        double height = length(perpendicular);
-        if (height < EPSILON) return null;
-        BlockbenchMesh.Vec3 y = scale(perpendicular, 1.0 / height);
-        BlockbenchMesh.Vec3 z = normalize(cross(x, y));
-        if (z == null) return null;
-        return new Plane(a, width, height, thirdX, euler(x, y, z));
+        BlockbenchMesh.Vec3 ac = subtract(triangle.c().position(), a);
+        BlockbenchMesh.Vec3 perpendicular = subtract(ac, scale(x, dot(ac, x)));
+        BlockbenchMesh.Vec3 y = normalize(perpendicular);
+        if (y == null) return null;
+        BlockbenchMesh.Vec3 normal = normalize(cross(x, y));
+        return normal == null ? null : new Frame(x, y, normal);
+    }
+
+    private static Plane plane(PlaneGroup group) {
+        double width = group.maxX - group.minX;
+        double height = group.maxY - group.minY;
+        if (width < EPSILON || height < EPSILON) return null;
+        BlockbenchMesh.Vec3 origin = add(group.origin,
+                add(scale(group.x, group.minX), scale(group.y, group.minY)));
+        return new Plane(origin, width, height, euler(group.x, group.y, group.normal));
     }
 
     /**
@@ -150,38 +221,70 @@ final class BlockbenchMeshBaker {
             rx = Math.atan2(Math.copySign(1.0, sy) * m10, m11);
             rz = 0.0;
         }
-        return new double[]{Math.toDegrees(rx), Math.toDegrees(ry), Math.toDegrees(rz)};
+        return new double[]{clean(Math.toDegrees(rx)), clean(Math.toDegrees(ry)),
+                clean(Math.toDegrees(rz))};
     }
 
-    private static BufferedImage rasterize(BlockbenchMesh.Triangle triangle, Plane plane,
-                                           BufferedImage source, int resolutionWidth, int resolutionHeight) {
+    private static double clean(double degrees) {
+        if (Math.abs(degrees) < 1.0e-7) return 0.0;
+        double rounded = Math.rint(degrees);
+        return Math.abs(degrees - rounded) < 1.0e-7 ? rounded : degrees;
+    }
+
+    private static BufferedImage rasterize(PlaneGroup group, Plane plane, BufferedImage source,
+                                           int resolutionWidth, int resolutionHeight) {
         double density = Math.max(1.0, Math.max(source.getWidth() / (double) resolutionWidth,
                 source.getHeight() / (double) resolutionHeight));
         int width = Math.max(1, Math.min(MAX_TEXTURE_EDGE, (int) Math.ceil(plane.width() * density)));
         int height = Math.max(1, Math.min(MAX_TEXTURE_EDGE, (int) Math.ceil(plane.height() * density)));
         BufferedImage output = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-        BlockbenchMesh.Uv uvA = uv(triangle.a().uv(), 0, 0);
-        BlockbenchMesh.Uv uvB = uv(triangle.b().uv(), resolutionWidth, 0);
-        BlockbenchMesh.Uv uvC = uv(triangle.c().uv(), 0, resolutionHeight);
 
         for (int py = 0; py < height; py++) {
-            double localY = plane.height() * (1.0 - (py + 0.5) / height);
-            double wc = localY / plane.height();
+            double localY = group.maxY - (py + 0.5) * plane.height() / height;
             for (int px = 0; px < width; px++) {
-                double localX = plane.width() * (px + 0.5) / width;
-                double wb = (localX - wc * plane.thirdX()) / plane.width();
-                double wa = 1.0 - wb - wc;
-                if (wa < -1.0e-6 || wb < -1.0e-6 || wc < -1.0e-6) continue;
-                double u = wa * uvA.u() + wb * uvB.u() + wc * uvC.u();
-                double v = wa * uvA.v() + wb * uvB.v() + wc * uvC.v();
-                int sx = clamp((int) Math.floor(u * source.getWidth() / resolutionWidth),
-                        0, source.getWidth() - 1);
-                int sy = clamp((int) Math.floor(v * source.getHeight() / resolutionHeight),
-                        0, source.getHeight() - 1);
-                output.setRGB(px, py, source.getRGB(sx, sy));
+                double localX = group.minX + (px + 0.5) * plane.width() / width;
+                for (ProjectedTriangle projected : group.triangles) {
+                    double[] barycentric = barycentric(localX, localY,
+                            projected.a(), projected.b(), projected.c());
+                    if (barycentric == null) continue;
+                    BlockbenchMesh.Triangle triangle = projected.source();
+                    BlockbenchMesh.Uv uvA = uv(triangle.a().uv(), 0, 0);
+                    BlockbenchMesh.Uv uvB = uv(triangle.b().uv(), resolutionWidth, 0);
+                    BlockbenchMesh.Uv uvC = uv(triangle.c().uv(), 0, resolutionHeight);
+                    double u = barycentric[0] * uvA.u() + barycentric[1] * uvB.u() + barycentric[2] * uvC.u();
+                    double v = barycentric[0] * uvA.v() + barycentric[1] * uvB.v() + barycentric[2] * uvC.v();
+                    int sx = clamp((int) Math.floor(u * source.getWidth() / resolutionWidth),
+                            0, source.getWidth() - 1);
+                    int sy = clamp((int) Math.floor(v * source.getHeight() / resolutionHeight),
+                            0, source.getHeight() - 1);
+                    output.setRGB(px, py, source.getRGB(sx, sy));
+                    break;
+                }
             }
         }
         return output;
+    }
+
+    private static double[] barycentric(double x, double y, Point2 a, Point2 b, Point2 c) {
+        double denominator = (b.y() - c.y()) * (a.x() - c.x())
+                + (c.x() - b.x()) * (a.y() - c.y());
+        if (Math.abs(denominator) < EPSILON) return null;
+        double wa = ((b.y() - c.y()) * (x - c.x())
+                + (c.x() - b.x()) * (y - c.y())) / denominator;
+        double wb = ((c.y() - a.y()) * (x - c.x())
+                + (a.x() - c.x()) * (y - c.y())) / denominator;
+        double wc = 1.0 - wa - wb;
+        if (wa < -1.0e-6 || wb < -1.0e-6 || wc < -1.0e-6) return null;
+        return new double[]{wa, wb, wc};
+    }
+
+    private static JsonObject face(String texture) {
+        JsonObject face = new JsonObject();
+        JsonArray uv = new JsonArray();
+        uv.add(0); uv.add(0); uv.add(16); uv.add(16);
+        face.add("uv", uv);
+        face.addProperty("texture", "#" + texture);
+        return face;
     }
 
     private static BlockbenchMesh.Uv uv(BlockbenchMesh.Uv value, double fallbackU, double fallbackV) {
@@ -231,6 +334,10 @@ final class BlockbenchMeshBaker {
 
     private static int clamp(int value, int min, int max) {
         return Math.max(min, Math.min(max, value));
+    }
+
+    private static BlockbenchMesh.Vec3 add(BlockbenchMesh.Vec3 a, BlockbenchMesh.Vec3 b) {
+        return new BlockbenchMesh.Vec3(a.x() + b.x(), a.y() + b.y(), a.z() + b.z());
     }
 
     private static BlockbenchMesh.Vec3 subtract(BlockbenchMesh.Vec3 a, BlockbenchMesh.Vec3 b) {

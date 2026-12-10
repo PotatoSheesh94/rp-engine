@@ -56,6 +56,32 @@ class BlockbenchMeshBakerTest {
     }
 
     @Test
+    void combinesCoplanarTrianglesIntoOneDisplayPlane() throws Exception {
+        String project = """
+                {"elements":[{"type":"mesh","uuid":"mesh-a","origin":[0,0,0],
+                  "vertices":{"a":[0,0,0],"b":[4,0,0],"c":[4,4,0],"d":[0,4,0]},
+                  "faces":{"quad":{"vertices":["a","b","c","d"],
+                    "uv":{"a":[0,0],"b":[16,0],"c":[16,16],"d":[0,16]}}}}]}
+                """;
+        var meshes = BlockbenchMesh.read(JsonParser.parseString(project).getAsJsonObject());
+        BufferedImage source = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
+        source.setRGB(0, 0, 0xffabcdef);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        ImageIO.write(source, "png", bytes);
+
+        BlockbenchMeshBaker.Result baked = BlockbenchMeshBaker.bake(
+                meshes, Map.of(-1, bytes.toByteArray()), 16, 16,
+                "test", "quad", 0);
+
+        assertEquals(2, BlockbenchMesh.triangulate(meshes.get(0)).size());
+        assertEquals(1, baked.elements().size(), "both triangles share one plane and one display part");
+        BufferedImage texture = ImageIO.read(new java.io.ByteArrayInputStream(
+                baked.images().get("quad_mesh_0")));
+        assertTrue((texture.getRGB(0, 0) >>> 24) != 0);
+        assertTrue((texture.getRGB(texture.getWidth() - 1, texture.getHeight() - 1) >>> 24) != 0);
+    }
+
+    @Test
     void triangleTextureKeepsTransparentPixelsOutsideTheMeshFace() throws Exception {
         String project = """
                 {"elements":[{"type":"mesh","uuid":"mesh-a","origin":[0,0,0],

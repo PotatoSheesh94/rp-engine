@@ -26,7 +26,6 @@ import org.bukkit.inventory.StonecuttingRecipe;
 import org.bukkit.inventory.meta.trim.TrimPattern;
 import org.bukkit.plugin.Plugin;
 
-import java.lang.reflect.Constructor;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -282,7 +281,7 @@ public final class Recipes {
         for (org.bukkit.Material material : plain) {
             exact.add(new ItemStack(material));
         }
-        return Optional.of(new RecipeChoice.ExactChoice(exact));
+        return Optional.of(RecipeChoice.exactChoice(exact));
     }
 
     private Optional<Recipe> build(RecipeInfo info, List<String> problems) {
@@ -406,16 +405,6 @@ public final class Recipes {
      */
     private Optional<Recipe> trim(RecipeInfo info, NamespacedKey key, RecipeItem template, RecipeItem base,
                                   RecipeItem addition, List<String> problems) {
-        Constructor<SmithingTrimRecipe> withPattern = null;
-        try {
-            withPattern = SmithingTrimRecipe.class.getConstructor(NamespacedKey.class, RecipeChoice.class,
-                    RecipeChoice.class, RecipeChoice.class, TrimPattern.class);
-        } catch (NoSuchMethodException e) {
-            // Below 1.21.5: the template decides the pattern.
-        }
-        if (withPattern == null) {
-            return Optional.of(newTrim(key, template, base, addition));
-        }
         String patternKey = info.pattern().orElseGet(() -> patternOf(template.material()));
         if (patternKey == null) {
             problems.add(info.id() + ": a trim recipe on this version needs a pattern (like "
@@ -429,17 +418,12 @@ public final class Recipes {
             return Optional.empty();
         }
         try {
-            return Optional.of(withPattern.newInstance(key, template.loose(), base.loose(), addition.loose(),
+            return Optional.of(new SmithingTrimRecipe(key, template.loose(), base.loose(), addition.loose(),
                     pattern));
-        } catch (ReflectiveOperationException e) {
+        } catch (RuntimeException e) {
             problems.add(info.id() + ": the server refused the trim recipe (" + e.getMessage() + ").");
             return Optional.empty();
         }
-    }
-
-    @SuppressWarnings("deprecation")
-    private static Recipe newTrim(NamespacedKey key, RecipeItem template, RecipeItem base, RecipeItem addition) {
-        return new SmithingTrimRecipe(key, template.loose(), base.loose(), addition.loose());
     }
 
     /** The pattern a vanilla trim template stands for: SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE is minecraft:sentry. */

@@ -1064,8 +1064,8 @@ public final class ItemAssets implements PackContributor {
      * A Blockbench project read into a Java model, its textures written and
      * the project itself dropped from the pack.
      *
-     * @return empty when there is no project by that name, or it has no cubes
-     *         (which has been reported)
+     * @return empty when there is no project by that name, or it has no convertible
+     *         cube or mesh geometry (which has been reported)
      */
     private Optional<JsonObject> convertProject(ItemInfo item, String namespace, String name, Contribution into) {
         Optional<ModelSources.Found> source = source(into, namespace, name, ".bbmodel");
@@ -1077,8 +1077,7 @@ public final class ItemAssets implements PackContributor {
                 localName(name));
         if (converted.isEmpty()) {
             into.error(namespace + "/items", item.id().path(),
-                    sourcePath + " has no cube geometry in it. A mesh cannot become a "
-                            + "Minecraft model; convert it to cubes in Blockbench first.");
+                    sourcePath + " has no convertible cube or mesh geometry.");
             return Optional.empty();
         }
 

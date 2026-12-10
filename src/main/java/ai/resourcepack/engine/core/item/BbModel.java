@@ -122,17 +122,26 @@ public final class BbModel {
         }
 
         List<JsonObject> cubes = cubesOf(project);
-        if (cubes.isEmpty()) {
+        Set<String> hitbox = hitboxCubes(project);
+        List<BlockbenchMesh.Mesh> meshes = BlockbenchMesh.read(project).stream()
+                .filter(mesh -> mesh.uuid() == null || !hitbox.contains(mesh.uuid()))
+                .toList();
+        if (cubes.isEmpty() && meshes.isEmpty()) {
             return Optional.empty();
         }
 
         JsonArray rawTextures = array(project, "textures");
         Map<String, byte[]> images = new LinkedHashMap<>();
+        Map<Integer, byte[]> sourceImages = new LinkedHashMap<>();
         List<String> slotNames = new ArrayList<>();
         for (int i = 0; i < rawTextures.size(); i++) {
             String file = name + (rawTextures.size() == 1 ? "" : "_" + i);
             slotNames.add(file);
-            decode(rawTextures.get(i)).ifPresent(png -> images.put(file, png));
+            int textureIndex = i;
+            decode(rawTextures.get(i)).ifPresent(png -> {
+                images.put(file, png);
+                sourceImages.put(textureIndex, png);
+            });
         }
 
         int resolutionWidth = 16;
@@ -144,25 +153,38 @@ public final class BbModel {
         }
 
         JsonArray elements = new JsonArray();
+        List<JsonObject> allElements = new ArrayList<>(cubes);
         for (JsonObject cube : cubes) {
             elements.add(element(cube, rawTextures, resolutionWidth, resolutionHeight));
         }
+
+        BlockbenchMeshBaker.Result meshBake = BlockbenchMeshBaker.bake(meshes, sourceImages,
+                resolutionWidth, resolutionHeight, namespace, name, cubes.size());
+        for (JsonObject meshElement : meshBake.elements()) {
+            elements.add(meshElement);
+            allElements.add(meshElement);
+        }
+        images.putAll(meshBake.images());
 
         JsonObject textures = new JsonObject();
         for (int i = 0; i < slotNames.size(); i++) {
             textures.addProperty(String.valueOf(i), namespace + ":item/" + slotNames.get(i));
         }
+        meshBake.textureReferences().forEach(textures::addProperty);
         if (!slotNames.isEmpty()) {
-            // Particles come off the first texture, which is what Blockbench
-            // does and what a model with no explicit particle slot needs.
             textures.addProperty("particle", namespace + ":item/" + slotNames.get(0));
+        } else if (!meshBake.textureReferences().isEmpty()) {
+            textures.addProperty("particle", meshBake.textureReferences().values().iterator().next());
+        }
+        if (elements.isEmpty()) {
+            return Optional.empty();
         }
 
         JsonObject model = new JsonObject();
         model.add("textures", textures);
         model.add("elements", elements);
 
-        Groups bones = groups(project, cubes);
+        Groups bones = groups(project, allElements, meshBake.indicesByMesh());
         if (!bones.groups.isEmpty()) {
             model.add("groups", bones.groups);
         }
@@ -195,14 +217,17 @@ public final class BbModel {
      * geometry above. It vanishes here rather than pointing at whatever cube
      * happens to hold that index.
      */
-    private static Groups groups(JsonObject project, List<JsonObject> cubes) {
-        Map<String, Integer> indexOfCube = new LinkedHashMap<>();
-        for (int i = 0; i < cubes.size(); i++) {
-            String uuid = string(cubes.get(i), "uuid");
+    private static Groups groups(JsonObject project, List<JsonObject> elements,
+                                 Map<String, List<Integer>> meshIndices) {
+        Map<String, List<Integer>> indexOfElement = new LinkedHashMap<>();
+        for (int i = 0; i < elements.size(); i++) {
+            String uuid = string(elements.get(i), "uuid");
             if (uuid != null) {
-                indexOfCube.put(uuid, i);
+                indexOfElement.computeIfAbsent(uuid, ignored -> new ArrayList<>()).add(i);
             }
         }
+        meshIndices.forEach((uuid, indices) ->
+                indexOfElement.computeIfAbsent(uuid, ignored -> new ArrayList<>()).addAll(indices));
         // Blockbench 5.0 moved the bone data out of the outliner: the outliner
         // now holds only the tree, as {uuid, children}, and the name, pivot
         // and the rest live in a top-level `groups` array keyed by the same
@@ -221,7 +246,7 @@ public final class BbModel {
             }
         }
         Groups out = new Groups();
-        walk(array(project, "outliner"), indexOfCube, boneData, out, -1);
+        walk(array(project, "outliner"), indexOfElement, boneData, out, -1);
         return out;
     }
 
@@ -231,7 +256,7 @@ public final class BbModel {
         final Map<String, Integer> indexOfNode = new LinkedHashMap<>();
     }
 
-    private static void walk(JsonArray nodes, Map<String, Integer> indexOfCube,
+    private static void walk(JsonArray nodes, Map<String, List<Integer>> indexOfElement,
                              Map<String, JsonObject> boneData, Groups out, int parent) {
         for (JsonElement raw : nodes) {
             if (!raw.isJsonObject()) {
@@ -245,9 +270,13 @@ public final class BbModel {
             JsonArray children = new JsonArray();
             for (JsonElement child : childNodes) {
                 if (child.isJsonPrimitive()) {
-                    Integer index = indexOfCube.get(child.getAsString());
-                    if (index != null) {
-                        children.add(index);
+                    List<Integer> indices = indexOfElement.get(child.getAsString());
+                    if (indices != null) {
+                        for (int index : indices) {
+                            if (!children.contains(new com.google.gson.JsonPrimitive(index))) {
+                                children.add(index);
+                            }
+                        }
                     }
                 }
             }
@@ -284,7 +313,7 @@ public final class BbModel {
                 // bone came next.
                 out.indexOfNode.put(uuid, -1);
             }
-            walk(childNodes, indexOfCube, boneData, out, mine);
+            walk(childNodes, indexOfElement, boneData, out, mine);
         }
     }
 
@@ -452,7 +481,9 @@ public final class BbModel {
     private static boolean convertible(byte[] source) {
         try {
             JsonElement parsed = JsonParser.parseString(new String(source, StandardCharsets.UTF_8));
-            return parsed.isJsonObject() && !cubesOf(parsed.getAsJsonObject()).isEmpty();
+            if (!parsed.isJsonObject()) return false;
+            JsonObject project = parsed.getAsJsonObject();
+            return !cubesOf(project).isEmpty() || !BlockbenchMesh.read(project).isEmpty();
         } catch (RuntimeException e) {
             return false;
         }

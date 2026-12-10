@@ -8,6 +8,8 @@ import org.bukkit.entity.Player;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.plugin.Plugin;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import ai.resourcepack.engine.test.PaperTestServer;
 
 import java.lang.reflect.Proxy;
 import java.util.HashMap;
@@ -26,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * is a command everybody has — so they must never answer for a value a dialog
  * trusts, and a player may only set what the dialog in front of them offers.
  */
+@ExtendWith(PaperTestServer.class)
 class PlayerSettingsTest {
 
     private static ContentId id(String text) {

@@ -5,6 +5,8 @@ import ai.resourcepack.engine.api.ContentId;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import ai.resourcepack.engine.test.PaperTestServer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -19,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * something that feels like stone, because that is the only reason anybody
  * writes a number at all.
  */
+@ExtendWith(PaperTestServer.class)
 class BlockBreakingTest {
 
     private static BlockInfo block(float hardness, String tool) {

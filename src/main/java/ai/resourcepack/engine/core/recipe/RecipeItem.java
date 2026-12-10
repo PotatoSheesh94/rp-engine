@@ -7,10 +7,8 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.RecipeChoice;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.PotionMeta;
-import org.bukkit.potion.PotionData;
 import org.bukkit.potion.PotionType;
 
-import java.lang.reflect.Method;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -97,27 +95,12 @@ final class RecipeItem {
         return Optional.of(new RecipeItem(text, null, material, stack, items));
     }
 
-    /**
-     * Sets a potion's type the way this server can.
-     *
-     * <p>{@code setBasePotionType} arrived in 1.20.5 and is looked up rather
-     * than called, so the engine still loads on 1.19.4; {@code PotionData},
-     * which it replaced, is the older way and the only one there is below it.
-     */
-    @SuppressWarnings("deprecation")
+    /** Sets the potion type through Paper's current potion component API. */
     private static boolean setPotion(PotionMeta meta, PotionType type) {
         try {
-            Method modern = PotionMeta.class.getMethod("setBasePotionType", PotionType.class);
-            modern.invoke(meta, type);
+            meta.setBasePotionType(type);
             return true;
-        } catch (NoSuchMethodException e) {
-            try {
-                meta.setBasePotionData(new PotionData(type));
-                return true;
-            } catch (RuntimeException old) {
-                return false;
-            }
-        } catch (ReflectiveOperationException | RuntimeException e) {
+        } catch (RuntimeException failure) {
             return false;
         }
     }

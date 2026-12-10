@@ -545,52 +545,57 @@ public final class ConfigMigrations {
      */
     static String disableUpstreamServices(String text, YamlConfiguration parsed) {
         String updated = text;
+        String newline = updated.contains("\r\n") ? "\r\n" : "\n";
+
         java.util.regex.Matcher telemetry = Pattern
-                .compile("(?ms)(^telemetry:[ \\t]*\\n)(.*?)(?=^[^\\s#]|\\z)")
+                .compile("(?ms)(^telemetry:[ \\t]*\\r?\\n)(.*?)(?=^[^\\s#]|\\z)")
                 .matcher(updated);
         if (telemetry.find()) {
             String block = telemetry.group(2).replaceFirst(
-                    "(?m)^([ \\t]+enabled:[ \\t]*)true([ \\t]*(?:#.*)?)$",
-                    "$1false$2");
+                    "(?m)^([ \\t]+enabled:[ \\t]*)true([ \\t]*(?:#.*)?)(\\r?)$",
+                    "$1false$2$3");
             updated = updated.substring(0, telemetry.start())
                     + telemetry.group(1) + block + updated.substring(telemetry.end());
         } else {
-            updated += (updated.endsWith("\n") ? "" : "\n")
-                    + "\ntelemetry:\n  enabled: false\n";
+            updated += (updated.endsWith("\n") ? "" : newline)
+                    + newline + "telemetry:" + newline + "  enabled: false" + newline;
         }
+
         // The shipped upload target is a third-party service. Move only an
         // untouched default to local serving; a custom address indicates an
         // owner's deliberate hosting configuration and is preserved.
         if ("upload".equals(parsed.getString("host.mode", "upload"))
                 && OLD_DEFAULT_ADDRESS.equals(parsed.getString("host.public-address", OLD_DEFAULT_ADDRESS))) {
             java.util.regex.Matcher host = Pattern
-                    .compile("(?ms)(^host:[ \\t]*\\n)(.*?)(?=^[^\\s#]|\\z)")
+                    .compile("(?ms)(^host:[ \\t]*\\r?\\n)(.*?)(?=^[^\\s#]|\\z)")
                     .matcher(updated);
             if (host.find()) {
                 String block = host.group(2).replaceFirst(
-                        "(?m)^([ \\t]+mode:[ \\t]*)upload([ \\t]*(?:#.*)?)$",
-                        "$1same-port$2");
+                        "(?m)^([ \\t]+mode:[ \\t]*)upload([ \\t]*(?:#.*)?)(\\r?)$",
+                        "$1same-port$2$3");
                 updated = updated.substring(0, host.start())
                         + host.group(1) + block + updated.substring(host.end());
             }
         }
+
         // The old default editor sends model files to ResourcePack AI Studio.
         // Existing files inherit that default, so turn it off during migration.
         java.util.regex.Matcher edit = Pattern
-                .compile("(?ms)(^edit:[ \\t]*\\n)(.*?)(?=^[^\\s#]|\\z)")
+                .compile("(?ms)(^edit:[ \\t]*\\r?\\n)(.*?)(?=^[^\\s#]|\\z)")
                 .matcher(updated);
         if (edit.find()) {
             String block = edit.group(2).replaceFirst(
-                    "(?m)^([ \\t]+enabled:[ \\t]*)true([ \\t]*(?:#.*)?)$",
-                    "$1false$2");
+                    "(?m)^([ \\t]+enabled:[ \\t]*)true([ \\t]*(?:#.*)?)(\\r?)$",
+                    "$1false$2$3");
             updated = updated.substring(0, edit.start())
                     + edit.group(1) + block + updated.substring(edit.end());
         }
+
         updated = updated.replaceFirst(
-                "(?m)^update-check:[ \\t]*true([ \\t]*(?:#.*)?)$",
-                "update-check: false$1");
+                "(?m)^update-check:[ \\t]*true([ \\t]*(?:#.*)?)(\\r?)$",
+                "update-check: false$1$2");
         if (!parsed.contains("update-check")) {
-            updated += (updated.endsWith("\n") ? "" : "\n") + "update-check: false\n";
+            updated += (updated.endsWith("\n") ? "" : newline) + "update-check: false" + newline;
         }
         return updated;
     }

@@ -141,7 +141,7 @@ class PackBuilderTest {
 
         String mcmeta = text(entries, "pack.mcmeta");
         assertTrue(mcmeta.contains("\"pack_format\": " + PackBuilder.PACK_FORMAT), mcmeta);
-        assertTrue(mcmeta.contains("RP Engine - main"), mcmeta);
+        assertTrue(mcmeta.contains("Potato Engine - main"), mcmeta);
     }
 
     @Test

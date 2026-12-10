@@ -8,18 +8,14 @@ config-version: 13
 host:
   # One of:
   #
-  #   upload     The default. Each pack is uploaded to ResourcePack AI's pack
-  #              host (packs.resourcepack.ai), free, and players download it
-  #              from there. Nothing to open or set up, and it works behind any
-  #              proxy and on any host. A pack is only uploaded again when it
-  #              changes. Your packs are stored on our servers for as long as
-  #              this server uses them (a pack nothing has used for 30 days is
-  #              deleted), and only the Minecraft client can download them.
+  #   upload     Optional legacy hosting through ResourcePack AI's pack host.
+  #              This sends your built pack to a third-party service. Use it
+  #              only if you explicitly want that service.
   #              If an upload fails, the pack is served on the game port
   #              instead (same-port below) and the console says so; with
   #              fallback-on-download-failure on, on that port instead.
   #
-  #   same-port  This server serves the packs itself, on its Minecraft port.
+  #   same-port  The default. This server serves packs itself on its Minecraft port.
   #              Nothing leaves this machine and there is nothing to open.
   #              Does NOT work behind a proxy (Velocity, BungeeCord), which
   #              only passes Minecraft through.

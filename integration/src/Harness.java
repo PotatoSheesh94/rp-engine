@@ -497,6 +497,10 @@ public final class Harness extends JavaPlugin implements Listener {
         poll[0] = Bukkit.getScheduler().runTaskTimer(this, () -> {
             if (!loads.isEmpty()) {
                 poll[0].cancel();
+                // This wait has finished. A later check (the one-shot
+                // animation) may defer the scenario again on its own.
+                deferred = false;
+                boolean completed = true;
                 try {
                     check("a reload fires ContentLoadEvent", true);
                     ContentLoadEvent load = loads.get(loads.size() - 1);
@@ -507,11 +511,14 @@ public final class Harness extends JavaPlugin implements Listener {
                             engine.items().info(id("testpack:acid_bucket")).isPresent());
                     eventsAfterReload(engine);
                 } catch (Throwable failure) {
+                    completed = false;
                     failed++;
                     System.out.println("RPTEST FAIL  events after reload threw: " + failure);
                     failure.printStackTrace(System.out);
                 }
-                finish();
+                if (!completed || !deferred) {
+                    finish();
+                }
             } else if (++waited[0] >= 600) {
                 poll[0].cancel();
                 check("a reload fires ContentLoadEvent within 30 seconds", false);

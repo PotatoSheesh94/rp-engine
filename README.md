@@ -14,7 +14,7 @@ packs.
 - **Server:** Paper 26.4 only. Spigot, Bukkit-only servers, Folia and other forks are not supported.
 - **Java:** Java 25 or newer.
 - **Minecraft client:** use a 26.4 client with the server's generated resource pack.
-- **Build:** Gradle 9.9.1 and the Paper 26.4 API.
+- **Build:** Gradle 9.9.3 and the Paper 26.4 API.
 
 The plugin deliberately retains its internal Bukkit plugin identifier, `RPEngine`, and the
 `plugins/RPEngine` data directory. This preserves persistent-data keys, placed models, content,

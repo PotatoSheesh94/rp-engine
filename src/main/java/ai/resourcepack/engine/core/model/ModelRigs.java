@@ -290,9 +290,6 @@ public final class ModelRigs {
                 continue;
             }
             List<Step> chain = chainOf(groups, g, animated);
-            if (chain.isEmpty()) {
-                continue;
-            }
             JsonObject group = groups.get(g).getAsJsonObject();
 
             List<Integer> boneCubes = new ArrayList<>();
@@ -314,7 +311,7 @@ public final class ModelRigs {
                             ownProgram(elements, index, chain, animated, freelyRotated),
                             nameOf(group), behaviours.get(g), originOf(group), elements,
                             lineageOf(groups, g)));
-                } else {
+                } else if (!chain.isEmpty()) {
                     boneCubes.add(index);
                 }
             }

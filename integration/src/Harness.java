@@ -842,6 +842,9 @@ public final class Harness extends JavaPlugin implements Listener {
     private void orphanRigs() {
         World world = Bukkit.getWorlds().get(0);
         Location at = world.getSpawnLocation().add(0, 1, 0);
+        // Paper 26.4 no longer keeps spawn chunks loaded automatically.
+        // Make the fixture's target chunk real before spawning its displays.
+        world.getChunkAt(at).load(true);
 
         spawnPart(world, at, CARRIED_MARK, UUID.randomUUID().toString());
         spawnPart(world, at, PLACED_MARK, null);

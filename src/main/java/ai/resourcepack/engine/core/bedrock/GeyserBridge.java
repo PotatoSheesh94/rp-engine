@@ -227,7 +227,8 @@ public final class GeyserBridge implements ai.resourcepack.engine.core.distribut
         BedrockContent.Result content = serverContent;
         if (content != null && content.file() != null && Files.isRegularFile(content.file())) {
             try {
-                event.register(ResourcePack.create(PackCodec.path(content.file())));
+                event.register(ResourcePack.create(PackCodec.path(content.file())),
+                        new org.geysermc.geyser.api.pack.option.ResourcePackOption<?>[0]);
                 // What THIS session was served, so its placed models resolve
                 // against the slots in the pack it holds rather than a newer one.
                 String viewer = event.connection().xuid();
@@ -242,7 +243,8 @@ public final class GeyserBridge implements ai.resourcepack.engine.core.distribut
         File file = packFile(xuid);
         if (!file.isFile()) return;
         try {
-            event.register(ResourcePack.create(PackCodec.path(file.toPath())));
+            event.register(ResourcePack.create(PackCodec.path(file.toPath())),
+                    new org.geysermc.geyser.api.pack.option.ResourcePackOption<?>[0]);
             String staged = stagedDigest.get(xuid);
             if (staged != null) servedDigest.put(xuid, staged);
             else servedDigest.remove(xuid);

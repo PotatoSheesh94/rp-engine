@@ -240,10 +240,16 @@ public final class Harness extends JavaPlugin implements Listener {
 
         File pack = packFolder();
         check("the datapack was written", biome(pack, "testpack_acid").isFile());
-        check("the biome carries the colour as a number",
-                read(biome(pack, "testpack_acid")).contains("\"water_color\": " + 0x3FBF4A));
-        check("and leaves grass and foliage alone",
-                !read(biome(pack, "testpack_acid")).contains("grass_color"));
+        String generatedBiome = read(biome(pack, "testpack_acid"));
+        String generatedMeta = read(new File(pack, "pack.mcmeta"));
+        check("the datapack declares Minecraft 26.4 format 122.0",
+                generatedMeta.contains("\\"min_format\\": [122, 0]")
+                        && generatedMeta.contains("\\"max_format\\": [122, 0]"));
+        check("the biome carries its water colour in the 26.3+ hex format",
+                generatedBiome.contains("\\"water_color\\": \\"#3fbf4a\\""));
+        check("the biome omits legacy effect and spawn fields",
+                !generatedBiome.contains("sky_color") && !generatedBiome.contains("spawners")
+                        && !generatedBiome.contains("spawn_costs") && !generatedBiome.contains("mood_sound"));
         check("an untinted liquid gets no biome", !biome(pack, "testpack_plain").isFile());
         check("nor does one whose colour was rejected",
                 !biome(pack, "testpack_wrong_colour").isFile());

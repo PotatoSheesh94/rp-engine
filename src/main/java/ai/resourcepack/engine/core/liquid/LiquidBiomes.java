@@ -303,12 +303,17 @@ public final class LiquidBiomes {
         return !gone.isEmpty();
     }
 
-    /** 1.21.4's data-pack format — the oldest this pack's biomes make sense on. */
-    private static final int LIQUID_PACK_FORMAT = 61;
-
+    /** Minecraft 26.4's data-pack format. */
     private static String mcmeta() {
-        return ai.resourcepack.common.datapack.DataPackMeta.mcmeta(
-                "RP Engine liquid colours. Generated — edits are overwritten.", LIQUID_PACK_FORMAT);
+        return """
+                {
+                  "pack": {
+                    "description": "RP Engine liquid colours. Generated. Edits are overwritten.",
+                    "min_format": [122, 0],
+                    "max_format": [122, 0]
+                  }
+                }
+                """;
     }
 
     /**
@@ -325,24 +330,14 @@ public final class LiquidBiomes {
      * to go with water they only wanted greener.
      */
     private static String biome(int rgb) {
+        String water = String.format(Locale.ROOT, "#%06x", rgb & 0xFFFFFF);
         return "{\n"
+                + "  \"has_precipitation\": false,\n"
                 + "  \"temperature\": 0.5,\n"
                 + "  \"downfall\": 0.5,\n"
-                + "  \"has_precipitation\": false,\n"
                 + "  \"effects\": {\n"
-                + "    \"sky_color\": 7907327,\n"
-                + "    \"fog_color\": 12638463,\n"
-                + "    \"water_color\": " + rgb + ",\n"
-                + "    \"water_fog_color\": " + rgb + ",\n"
-                + "    \"mood_sound\": {\n"
-                + "      \"sound\": \"minecraft:ambient.cave\",\n"
-                + "      \"tick_delay\": 6000,\n"
-                + "      \"block_search_extent\": 8,\n"
-                + "      \"offset\": 2.0\n"
-                + "    }\n"
+                + "    \"water_color\": \"" + water + "\"\n"
                 + "  },\n"
-                + "  \"spawners\": {},\n"
-                + "  \"spawn_costs\": {},\n"
                 + "  \"carvers\": [],\n"
                 + "  \"features\": []\n"
                 + "}\n";

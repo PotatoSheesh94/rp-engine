@@ -128,21 +128,25 @@ final class BlockbenchMeshBaker {
         return new Plane(a, width, height, thirdX, euler(x, y, z));
     }
 
-    /** Decomposes the basis into Rz * Ry * Rx, the order used by RigMath.rotateXYZ. */
+    /**
+     * Decomposes the basis into Rx * Ry * Rz. JOML's rotateXYZ post-multiplies
+     * the axis rotations, so its vector transform applies Z, then Y, then X.
+     */
     private static double[] euler(BlockbenchMesh.Vec3 x, BlockbenchMesh.Vec3 y,
                                   BlockbenchMesh.Vec3 z) {
-        double m00 = x.x(), m10 = x.y(), m20 = x.z();
-        double m01 = y.x(), m11 = y.y(), m21 = y.z();
-        double m12 = z.y(), m22 = z.z();
-        double ry = Math.asin(Math.max(-1.0, Math.min(1.0, -m20)));
+        double m00 = x.x(), m01 = y.x(), m02 = z.x();
+        double m10 = x.y(), m11 = y.y(), m12 = z.y();
+        double m22 = z.z();
+        double sy = Math.max(-1.0, Math.min(1.0, m02));
+        double ry = Math.asin(sy);
         double cy = Math.cos(ry);
         double rx;
         double rz;
         if (Math.abs(cy) > 1.0e-7) {
-            rx = Math.atan2(m21, m22);
-            rz = Math.atan2(m10, m00);
+            rx = Math.atan2(-m12, m22);
+            rz = Math.atan2(-m01, m00);
         } else {
-            rx = Math.atan2(-m12, m11);
+            rx = Math.atan2(Math.copySign(1.0, sy) * m10, m11);
             rz = 0.0;
         }
         return new double[]{Math.toDegrees(rx), Math.toDegrees(ry), Math.toDegrees(rz)};

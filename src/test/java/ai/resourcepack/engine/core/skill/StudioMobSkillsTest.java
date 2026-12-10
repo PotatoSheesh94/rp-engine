@@ -5,6 +5,8 @@ import ai.resourcepack.engine.api.Diagnostic;
 import ai.resourcepack.engine.core.sync.StudioContent;
 import org.bukkit.plugin.Plugin;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import ai.resourcepack.engine.test.PaperTestServer;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -28,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Studio sends that the engine would skip is a failure here, not a warning in
  * somebody's console.
  */
+@ExtendWith(PaperTestServer.class)
 class StudioMobSkillsTest {
 
     /** The runtime's registry with every built-in installed; nothing in it touches a server. */

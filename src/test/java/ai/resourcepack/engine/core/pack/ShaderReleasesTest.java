@@ -5,20 +5,22 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The shader merge plans version by version from the shared library's table
- * of releases, and RP Engine builds packs from its own. A release one of them
- * knows and the other does not is a version merged for nobody, or a version
- * nobody merged for.
+ * Every release for which the shared shader library has a merge plan must be
+ * known to RP Engine's pack-format table. The engine may know a newer vanilla
+ * pack format before the shared shader library has a verified merge port for
+ * it; that is not a reason to hide the vanilla release from pack generation.
  */
 class ShaderReleasesTest {
 
     @Test
-    void theMergesReleasesAreRpEnginesReleases() {
+    void everyMergedShaderReleaseIsKnownToRpEngine() {
         List<String> ours = PackFormats.ranges().stream().map(r -> r.format() + " " + r.label()).toList();
         List<String> merge = MergedShaders.RELEASES.stream().map(r -> r.format() + " " + r.label()).toList();
-        assertEquals(ours, merge);
+        assertTrue(ours.containsAll(merge),
+                () -> "RP Engine is missing pack-format ranges for merged shader releases: "
+                        + merge.stream().filter(r -> !ours.contains(r)).toList());
     }
 }

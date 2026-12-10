@@ -25,7 +25,7 @@ java {
 // moot if the plugin never loads. So this number is a floor set by the oldest
 // game version supported, and it moves only when that does.
 tasks.withType(JavaCompile).configureEach {
-    options.release = 17
+    options.release = 25
 }
 
 // Geyser's jars are built for Java 21 and say so, which makes Gradle refuse

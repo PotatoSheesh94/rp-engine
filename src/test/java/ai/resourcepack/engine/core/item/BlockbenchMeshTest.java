@@ -77,7 +77,9 @@ class BlockbenchMeshTest {
                 """;
         BlockbenchMesh.Mesh mesh = BlockbenchMesh.read(JsonParser.parseString(source).getAsJsonObject()).get(0);
         BlockbenchMesh.Triangle triangle = BlockbenchMesh.triangulateTransformed(mesh).get(0);
-        assertEquals(new BlockbenchMesh.Vec3(0, 0, 0), triangle.a().position());
+        assertEquals(0.0, triangle.a().position().x(), 1.0e-9);
+        assertEquals(0.0, triangle.a().position().y(), 1.0e-9);
+        assertEquals(0.0, triangle.a().position().z(), 1.0e-9);
         assertEquals(0.0, triangle.b().position().x(), 1.0e-9);
         assertEquals(-1.0, triangle.b().position().y(), 1.0e-9);
         assertEquals(1.0, triangle.c().position().x(), 1.0e-9);

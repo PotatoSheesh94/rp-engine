@@ -3,14 +3,13 @@ package ai.resourcepack.engine.core.skill;
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.Diagnostic;
 import ai.resourcepack.engine.core.sync.StudioContent;
-import org.bukkit.plugin.Plugin;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockbukkit.mockbukkit.MockBukkit;
 import ai.resourcepack.engine.test.PaperTestServer;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -35,21 +34,8 @@ class StudioMobSkillsTest {
 
     /** The runtime's registry with every built-in installed; nothing in it touches a server. */
     private static SkillDefinitions.Names realNames() {
-        Plugin plugin = (Plugin) Proxy.newProxyInstance(Plugin.class.getClassLoader(), new Class<?>[]{Plugin.class},
-                (proxy, method, args) -> {
-                    switch (method.getName()) {
-                        case "getName":
-                            return "RPEngine";
-                        case "hashCode":
-                            return 1;
-                        case "equals":
-                            return proxy == args[0];
-                        case "toString":
-                            return "RPEngine";
-                        default:
-                            return method.getReturnType() == boolean.class ? false : null;
-                    }
-                });
+        org.bukkit.plugin.Plugin plugin = MockBukkit.createMockPlugin(
+                "RPEngineTest" + java.util.UUID.randomUUID().toString().replace("-", ""));
         return new SkillRuntime(plugin, null).names();
     }
 

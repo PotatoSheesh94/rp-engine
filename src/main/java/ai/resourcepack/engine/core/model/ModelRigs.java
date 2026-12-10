@@ -303,15 +303,17 @@ public final class ModelRigs {
                 } catch (NumberFormatException e) {
                     continue;
                 }
-                if (index < 0 || index >= elements.size() || !claimed.add(index)) {
+                if (index < 0 || index >= elements.size() || claimed.contains(index)) {
                     continue;
                 }
                 if (animated.contains(String.valueOf(index)) || freelyRotated.contains(index)) {
+                    claimed.add(index);
                     parts.add(part(modelId, parts.size(), List.of(index),
                             ownProgram(elements, index, chain, animated, freelyRotated),
                             nameOf(group), behaviours.get(g), originOf(group), elements,
                             lineageOf(groups, g)));
                 } else if (!chain.isEmpty()) {
+                    claimed.add(index);
                     boneCubes.add(index);
                 }
             }

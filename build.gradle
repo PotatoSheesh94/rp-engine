@@ -22,6 +22,7 @@ tasks.withType(JavaCompile).configureEach {
 repositories {
     mavenCentral()
     maven { url = 'https://repo.papermc.io/repository/maven-public/' }
+    maven { url = 'https://jitpack.io' }
     // Geyser, for the Bedrock bridge.
     maven { url = 'https://repo.opencollab.dev/main/' }
     // PlaceholderAPI, for the expansion. Its own repository; it is not on
@@ -116,7 +117,7 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter:6.1.3'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:6.1.3'
     testImplementation 'io.papermc.paper:paper-api:26.4.build.+'
-    testImplementation 'org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.130.1'
+    testImplementation 'com.github.MockBukkit:MockBukkit:upgrade-v26.4-SNAPSHOT'
 }
 
 tasks.withType(JavaCompile).configureEach {

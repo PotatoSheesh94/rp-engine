@@ -118,6 +118,7 @@ dependencies {
 
     // MockBukkit 26.3 needs its matching API at test runtime; test compilation
     // still sees Paper 26.4 through testCompileOnly extending compileOnly.
+    testCompileOnly 'io.papermc.paper:paper-api:26.4.build.+'
     testRuntimeOnly 'io.papermc.paper:paper-api:26.3.build.+'
     testImplementation 'org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.130.1'
 }

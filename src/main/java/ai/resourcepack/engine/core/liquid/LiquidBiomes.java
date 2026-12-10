@@ -218,23 +218,23 @@ public final class LiquidBiomes {
     }
 
     /**
-     * One coordinate per biome cell between two bounds, the far edge included.
+     * One aligned coordinate per 4x4x4 biome cell touched by the bounds.
      *
-     * <p>The far edge matters: a box 5 blocks wide covers two cells, and
-     * stepping by four from the near edge alone would miss the second.
+     * <p>Biome storage is quart-based, with cells aligned to world coordinate
+     * zero, not to the pool's first block. Rounding the first coordinate down
+     * is essential when a pool begins part-way through a cell: stepping from
+     * that arbitrary block by four can leave a neighbouring cell untouched.
      */
     private static int[] steps(int from, int to) {
         if (to < from) {
             return new int[0];
         }
-        int count = (to - from) / CELL + 1;
-        boolean edge = (to - from) % CELL != 0;
-        int[] at = new int[edge ? count + 1 : count];
+        int first = Math.floorDiv(from, CELL) * CELL;
+        int last = Math.floorDiv(to, CELL) * CELL;
+        int count = (last - first) / CELL + 1;
+        int[] at = new int[count];
         for (int i = 0; i < count; i++) {
-            at[i] = from + i * CELL;
-        }
-        if (edge) {
-            at[count] = to;
+            at[i] = first + i * CELL;
         }
         return at;
     }

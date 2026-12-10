@@ -274,9 +274,9 @@ public final class GeyserBridge implements ai.resourcepack.engine.core.distribut
             try {
                 String key = event.startsWith("minecraft:") ? event.substring("minecraft:".length()) : event;
                 org.geysermc.geyser.registry.type.SoundMapping mapping =
-                    org.geysermc.geyser.registry.Registries.SOUNDS.get(key);
+                    org.geysermc.geyser.registry.Registries.SOUNDS.get(net.kyori.adventure.key.Key.key("minecraft", key));
                 if (mapping == null) return null;
-                String playsound = mapping.playsound();
+                String playsound = mapping.sound();
                 return playsound == null || playsound.isEmpty() ? null : playsound;
             } catch (Exception | LinkageError e) {
                 return null;

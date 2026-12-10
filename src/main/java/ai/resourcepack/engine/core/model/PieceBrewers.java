@@ -255,8 +255,10 @@ public final class PieceBrewers extends PieceMachines<ContentId, PieceBrewers.On
     /** Puts the bubbles and the fuel bar on a viewer's screen. */
     @Override
     protected void show(HumanEntity viewer, One one) {
-        viewer.setWindowProperty(InventoryView.Property.BREW_TIME, one.brew);
-        viewer.setWindowProperty(InventoryView.Property.FUEL_TIME, one.fuel);
+        if (viewer.getOpenInventory() instanceof org.bukkit.inventory.view.BrewingStandView view) {
+            view.setBrewingTicks(one.brew);
+            view.setFuelLevel(one.fuel);
+        }
         if (rules().sendsTotals()) {
             setData(viewer, 2, BREW_TICKS);
             setData(viewer, 3, POWDER_BREWS);

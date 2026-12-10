@@ -24,7 +24,7 @@ const WORK = path.join(ROOT, "build", "integration");
 const CACHE = path.join(HERE, ".cache");
 
 /** The Minecraft this is pinned to. Bump it deliberately, not by drifting. */
-const MINECRAFT = "1.21.8";
+const MINECRAFT = "26.4";
 
 /**
  * The scenarios, in order, and what each one needs set up first.
@@ -82,7 +82,7 @@ async function exists(at) {
 
 /** Builds both jars. Gradle is the only thing that knows how. */
 function build() {
-  say("Building RPEngine.jar and the harness…");
+  say("Building PotatoEngine.jar and the harness…");
   // The wrapper by absolute path: this is run from wherever somebody happens
   // to be, and a bare "gradlew.bat" is only found when it is the cwd.
   const wrapper = path.join(ROOT, process.platform === "win32" ? "gradlew.bat" : "gradlew");
@@ -128,7 +128,7 @@ async function prepare(paperJar) {
 
   await fs.copyFile(paperJar, path.join(WORK, "paper.jar"));
   await fs.copyFile(
-    path.join(ROOT, "build", "libs", `rp-engine-${await version()}.jar`),
+    path.join(ROOT, "build", "libs", `PotatoEngine-${await version()}.jar`),
     path.join(WORK, "plugins", "RPEngine.jar"),
   );
   await fs.copyFile(

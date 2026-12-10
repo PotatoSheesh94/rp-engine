@@ -1,0 +1,82 @@
+package ai.resourcepack.engine.core.item;
+
+import com.google.gson.JsonParser;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.junit.jupiter.api.Test;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class BlockbenchMeshBakerTest {
+
+    @Test
+    void planeRotationMapsItsLocalAxesOntoTheSourceTriangle() throws Exception {
+        String project = """
+                {"elements":[{"type":"mesh","uuid":"mesh-a","origin":[0,0,0],
+                  "vertices":{"a":[0,0,0],"b":[0,4,0],"c":[0,0,4]},
+                  "faces":{"f":{"vertices":["a","b","c"],
+                    "uv":{"a":[0,0],"b":[16,0],"c":[0,16]}}}}]}
+                """;
+        var meshes = BlockbenchMesh.read(JsonParser.parseString(project).getAsJsonObject());
+        BufferedImage source = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
+        source.setRGB(0, 0, 0xffffffff);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        ImageIO.write(source, "png", bytes);
+
+        BlockbenchMeshBaker.Result baked = BlockbenchMeshBaker.bake(
+                meshes, Map.of(-1, bytes.toByteArray()), 16, 16,
+                "test", "mesh", 0);
+        assertEquals(1, baked.elements().size());
+        var angles = baked.elements().get(0).getAsJsonObject("free_rotation").getAsJsonArray("angles");
+        Matrix4f rotation = new Matrix4f().rotateXYZ(
+                (float) Math.toRadians(angles.get(0).getAsDouble()),
+                (float) Math.toRadians(angles.get(1).getAsDouble()),
+                (float) Math.toRadians(angles.get(2).getAsDouble()));
+
+        Vector3f localX = rotation.transformDirection(new Vector3f(1, 0, 0));
+        Vector3f localY = rotation.transformDirection(new Vector3f(0, 1, 0));
+        Vector3f localZ = rotation.transformDirection(new Vector3f(0, 0, 1));
+        assertEquals(0f, localX.x, 1.0e-5f);
+        assertEquals(1f, localX.y, 1.0e-5f);
+        assertEquals(0f, localX.z, 1.0e-5f);
+        assertEquals(0f, localY.x, 1.0e-5f);
+        assertEquals(0f, localY.y, 1.0e-5f);
+        assertEquals(1f, localY.z, 1.0e-5f);
+        assertEquals(1f, localZ.x, 1.0e-5f);
+        assertEquals(0f, localZ.y, 1.0e-5f);
+        assertEquals(0f, localZ.z, 1.0e-5f);
+    }
+
+    @Test
+    void triangleTextureKeepsTransparentPixelsOutsideTheMeshFace() throws Exception {
+        String project = """
+                {"elements":[{"type":"mesh","uuid":"mesh-a","origin":[0,0,0],
+                  "vertices":{"a":[0,0,0],"b":[4,0,0],"c":[0,4,0]},
+                  "faces":{"f":{"vertices":["a","b","c"],
+                    "uv":{"a":[0,0],"b":[16,0],"c":[0,16]}}}}]}
+                """;
+        var meshes = BlockbenchMesh.read(JsonParser.parseString(project).getAsJsonObject());
+        BufferedImage source = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
+        source.setRGB(0, 0, 0xffabcdef);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        ImageIO.write(source, "png", bytes);
+
+        BlockbenchMeshBaker.Result baked = BlockbenchMeshBaker.bake(
+                meshes, Map.of(-1, bytes.toByteArray()), 16, 16,
+                "test", "mesh", 0);
+        byte[] png = baked.images().get("mesh_mesh_0");
+        assertNotNull(png);
+        BufferedImage result = ImageIO.read(new java.io.ByteArrayInputStream(png));
+        assertNotNull(result);
+        assertTrue((result.getRGB(0, 3) >>> 24) != 0, "a pixel inside the triangle remains visible");
+        assertEquals(0, result.getRGB(3, 0) >>> 24, "pixels outside the triangle stay transparent");
+    }
+}

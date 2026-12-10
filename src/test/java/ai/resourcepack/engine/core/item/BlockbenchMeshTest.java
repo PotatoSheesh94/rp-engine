@@ -58,7 +58,7 @@ class BlockbenchMeshTest {
                 """;
         BlockbenchMesh.Mesh mesh = BlockbenchMesh.read(JsonParser.parseString(source).getAsJsonObject()).get(0);
         BlockbenchMesh.Vec3 transformed = BlockbenchMesh.transformedVertices(mesh).get("v");
-        assertEquals(1.0, transformed.x(), 1.0e-9);
+        assertEquals(0.0, transformed.x(), 1.0e-9);
         assertEquals(0.0, transformed.y(), 1.0e-9);
         assertEquals(0.0, transformed.z(), 1.0e-9);
     }

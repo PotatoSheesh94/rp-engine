@@ -127,7 +127,6 @@ permissions:
       rpengine.cast.others: true
       rpengine.cast.at: true
       rpengine.transition.others: true
-      rpengine.update: true
       rpengine.shaders.notify: true
   rpengine.reload:
     description: Reload content and config.

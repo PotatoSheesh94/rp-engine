@@ -330,11 +330,6 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
     /** The usage heartbeat; null when {@code telemetry.enabled} is off. */
     private ai.resourcepack.engine.core.telemetry.Heartbeat heartbeat;
 
-    /** This plugin's SpigotMC resource id: the number in its page's URL, and what the update check asks about. */
-    private static final int SPIGOT_RESOURCE = 138740;
-
-    /** Tells the console and joining ops when SpigotMC has a newer RP Engine; {@code update-check} turns it off. */
-    private ai.resourcepack.common.update.UpdateCheck updates;
     /** The startup banner while onEnable runs, then null: see {@link #startup}. */
     private ai.resourcepack.common.banner.StartupBanner banner;
     private final List<String> hooks = new ArrayList<>();
@@ -582,8 +577,6 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
 
     @Override
     public void onLoad() {
-        // Asked before the worlds load, so the answer is back for the startup banner.
-        ai.resourcepack.common.update.UpdateCheck.early(this, SPIGOT_RESOURCE);
         // Before onEnable, and it has to be: WorldGuard parses its regions
         // between the two, and a flag registered after that is not merely
         // ignored — every region that set it has already dropped the value.
@@ -647,9 +640,9 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                         .map(ai.resourcepack.engine.api.Feature.TEXT_OBJECTS::on).orElse(false),
                 () -> ai.resourcepack.engine.core.version.Vanilla.maxHealth().orElse(null));
         banner = ai.resourcepack.common.banner.StartupBanner.begin(this)
-                .name("RP Engine")
-                .tagline("Custom items, models, emotes and screens from a folder of YAML.")
-                .docs("https://resourcepack.ai/docs/rp-engine");
+                .name("Potato Engine")
+                .tagline("Paper 26.4 custom content, models and resource packs.")
+                .docs("https://github.com/PotatoSheesh94/rp-engine");
         hooks.clear();
         // Who shows an audience-scoped spawn to its viewers; see Spawning.forAudience.
         ai.resourcepack.engine.core.version.Spawning.owner(this);
@@ -664,30 +657,8 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         } catch (IOException | IllegalArgumentException e) {
             getLogger().warning("Could not update config.yml (" + e.getMessage() + "). It is read as it is.");
         }
-        // Asks SpigotMC, not us: see UpdateCheck for why, and for exactly what
-        // the request carries (nothing about this server). Asked now, so the
-        // answer is usually back in time for the startup banner.
-        if (updates != null) {
-            updates.stop();
-        }
-        updates = ai.resourcepack.common.update.UpdateCheck.spigot(this, SPIGOT_RESOURCE)
-                .name("RP Engine")
-                .permission("rpengine.update")
-                .enabledWhen(() -> getConfig().getBoolean("update-check", true))
-                .player((player, update) -> {
-                    ai.resourcepack.engine.core.command.ChatStyle style = EngineCommand.chatStyle();
-                    // The store first, then our Discord, which is where release
-                    // notes and help are: one line, because every op sees it on
-                    // every join.
-                    ai.resourcepack.engine.core.Chat.links(player, style.prefix() + style.accent() + update.latest()
-                                    + style.body() + " is out (you have " + update.running() + "). ",
-                            " §8· ",
-                            new String[] {style.accent() + "Update", update.url()},
-                            new String[] {net.md_5.bungee.api.ChatColor.of("#8c9eff") + "Discord",
-                                    ai.resourcepack.common.banner.StartupBanner.DISCORD});
-                });
-        banner.updates(updates);
-
+        // This fork intentionally has no upstream update checker. Releases are published here:
+        // https://github.com/PotatoSheesh94/rp-engine/releases
         // First, because what the rest of startup is allowed to do depends on
         // the answer, and because a server below the floor should be told so
         // before the engine has built anything it cannot use.
@@ -1338,7 +1309,6 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             heartbeat.start();
         }
 
-        updates.start();
 
         if (!hooks.isEmpty()) {
             banner.ok("Hooks", String.join(", ", hooks));
@@ -2318,9 +2288,6 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         scoreboards.shutdown();
         if (heartbeat != null) {
             heartbeat.stop();
-        }
-        if (updates != null) {
-            updates.stop();
         }
         if (dialogs != null) {
             // The commands dialogs are opened with (/shop) were put into the

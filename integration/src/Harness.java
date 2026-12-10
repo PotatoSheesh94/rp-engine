@@ -430,19 +430,53 @@ public final class Harness extends JavaPlugin implements Listener {
         String original = read(yml);
         Files.write(yml.toPath(),
                 (original + "\nlate:\n  base: water\n  color: CYAN\n").getBytes(StandardCharsets.UTF_8));
+        int beforeAdd = loads.size();
         reload(engine);
+        deferred = true;
+        waitForLoads(beforeAdd + 1, () -> {
+            check("a liquid added by a reload is loaded", liquids.info(id("testpack:late")).isPresent());
+            check("its biome is written", biome(packFolder(), "testpack_late").isFile());
+            check("but it is not live until a restart", biomes.biomeOf(id("testpack:late")).isEmpty());
+            check("and the engine says so", biomes.restartWanted());
+            check("a colour that was already live still resolves",
+                    biomes.biomeOf(id("testpack:acid")).isPresent());
 
-        check("a liquid added by a reload is loaded", liquids.info(id("testpack:late")).isPresent());
-        check("its biome is written", biome(packFolder(), "testpack_late").isFile());
-        check("but it is not live until a restart", biomes.biomeOf(id("testpack:late")).isEmpty());
-        check("and the engine says so", biomes.restartWanted());
-        check("a colour that was already live still resolves",
-                biomes.biomeOf(id("testpack:acid")).isPresent());
+            Files.write(yml.toPath(), original.getBytes(StandardCharsets.UTF_8));
+            int beforeRemove = loads.size();
+            reload(engine);
+            waitForLoads(beforeRemove + 1, () -> {
+                check("a liquid taken out of the pack takes its biome with it",
+                        !biome(packFolder(), "testpack_late").isFile());
+                finish();
+            });
+        });
+    }
 
-        Files.write(yml.toPath(), original.getBytes(StandardCharsets.UTF_8));
-        reload(engine);
-        check("a liquid taken out of the pack takes its biome with it",
-                !biome(packFolder(), "testpack_late").isFile());
+    @FunctionalInterface
+    private interface CheckedAction {
+        void run() throws Exception;
+    }
+
+    private void waitForLoads(int target, CheckedAction ready) {
+        final int[] waited = {0};
+        final org.bukkit.scheduler.BukkitTask[] poll = new org.bukkit.scheduler.BukkitTask[1];
+        poll[0] = Bukkit.getScheduler().runTaskTimer(this, () -> {
+            if (loads.size() >= target) {
+                poll[0].cancel();
+                try {
+                    ready.run();
+                } catch (Throwable failure) {
+                    failed++;
+                    System.out.println("RPTEST FAIL  after content reload threw: " + failure);
+                    failure.printStackTrace(System.out);
+                    finish();
+                }
+            } else if (++waited[0] >= 600) {
+                poll[0].cancel();
+                check("content reload event " + target + " arrives within 30 seconds", false);
+                finish();
+            }
+        }, 1L, 1L);
     }
 
     /** Whether the two player commands are registered, per the config. */

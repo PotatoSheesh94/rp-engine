@@ -263,6 +263,63 @@ class BbModelTest {
     }
 
     @Test
+    void realMailboxFixtureImportsAllMeshesBonesAndPlayableAnimations() throws IOException {
+        byte[] source;
+        try (var input = getClass().getResourceAsStream("/fixtures/blue-low-poly-mail-box.bbmodel")) {
+            assertNotNull(input);
+            source = input.readAllBytes();
+        }
+        JsonObject project = com.google.gson.JsonParser.parseString(
+                new String(source, StandardCharsets.UTF_8)).getAsJsonObject();
+        List<BlockbenchMesh.Mesh> meshes = BlockbenchMesh.read(project);
+        assertEquals(3, meshes.size(), "the fixture has body, door and handle meshes");
+        int triangleCount = meshes.stream().mapToInt(mesh -> BlockbenchMesh.triangulate(mesh).size()).sum();
+        assertEquals(4, project.getAsJsonArray("animations").size());
+
+        BbModel.Converted converted = BbModel.convert(source, "mypack", "mailbox").orElseThrow();
+        JsonObject model = converted.model();
+        int planeCount = model.getAsJsonArray("elements").size();
+        assertTrue(planeCount > 0);
+        assertTrue(planeCount < triangleCount,
+                "coplanar mesh triangles should be combined into shared display planes");
+        assertEquals(3, model.getAsJsonArray("animations").size(),
+                "the empty standby animation is omitted because it has no keyframes");
+        assertTrue(converted.textures().size() > 1, "the original texture and baked plane textures are exported");
+
+        java.util.Set<Integer> groupedElements = new java.util.HashSet<>();
+        for (var group : model.getAsJsonArray("groups")) {
+            for (var child : group.getAsJsonObject().getAsJsonArray("children")) {
+                groupedElements.add(child.getAsInt());
+            }
+        }
+        assertEquals(planeCount, groupedElements.size(),
+                "every generated plane must remain attached to its source outliner bone");
+        assertTrue(ai.resourcepack.engine.core.model.ModelRigs.compute("mypack:mailbox", model).isPresent(),
+                "the mailbox's mesh planes and keyframes must enter the display rig");
+    }
+
+    @Test
+    void realMailboxFixtureWritesMeshTexturesAndDisplayPartModels() throws IOException {
+        byte[] source;
+        try (var input = getClass().getResourceAsStream("/fixtures/blue-low-poly-mail-box.bbmodel")) {
+            assertNotNull(input);
+            source = input.readAllBytes();
+        }
+        write("mypack/assets/models/mailbox.bbmodel", new String(source, StandardCharsets.UTF_8));
+        write("mypack/items/mailbox.yml", "mailbox:\n  material: PAPER\n  model: mailbox\n");
+
+        Map<String, byte[]> entries = zip();
+        assertTrue(entries.containsKey("assets/mypack/models/item/mailbox.json"));
+        assertTrue(entries.containsKey("assets/mypack/textures/item/mailbox.png"));
+        assertTrue(entries.keySet().stream().anyMatch(path ->
+                path.matches("assets/mypack/textures/item/mailbox_mesh_[0-9]+\\.png")));
+        assertTrue(entries.keySet().stream().anyMatch(path ->
+                path.matches("assets/mypack/models/item/mailbox__part[0-9]+\\.json")));
+        assertTrue(entries.keySet().stream().anyMatch(path ->
+                path.matches("assets/mypack/items/mailbox__part[0-9]+\\.json")));
+    }
+
+    @Test
     void somethingWithNoCubesIsNotAModel() {
         // A mesh has no from/to and cannot be a block-model element at all.
         String meshOnly = "{\"elements\": [{\"type\": \"mesh\", \"name\": \"blob\"}]}";

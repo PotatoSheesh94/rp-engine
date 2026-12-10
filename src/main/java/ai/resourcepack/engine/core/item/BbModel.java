@@ -360,14 +360,14 @@ public final class BbModel {
                         continue;
                     }
                     JsonObject channels = channels(entry.getValue().getAsJsonObject());
-                    // size() rather than isEmpty(): JsonObject.isEmpty arrived
-                    // in Gson 2.11, and the Gson a server provides is the one
-                    // its Minecraft bundles — 1.19.4's is 2.10. JsonArray has
-                    // had isEmpty since well before that, so only the object
-                    // form is affected.
-                    if (channels.size() > 0) {
-                        animators.add("g:" + group, channels);
-                    }
+                    // Keep a valid bone animator even when it has no
+                    // keyframes. Blockbench uses empty animators for named
+                    // rest/standby clips; dropping the whole animation also
+                    // drops its loop trigger, so a placed rig cannot resolve
+                    // the idle animation after a one-shot finishes.
+                    // An animation whose animators all point at unknown bones
+                    // is still dropped below.
+                    animators.add("g:" + group, channels);
                 }
             }
             if (animators.size() == 0) {

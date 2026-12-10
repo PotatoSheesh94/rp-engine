@@ -30,13 +30,13 @@ public final class McVersion implements Comparable<McVersion> {
     /**
      * The oldest version the engine runs on.
      *
-     * <p>1.19.4 is where display entities arrived, and a placed model is an
+     * <p>26.4 is the only supported Paper release line. A placed model is an
      * {@code ItemDisplay}. Below this there is no version of the feature to
      * degrade to — the entity does not exist — so this is a refusal rather
      * than a reduced experience. Every other floor in {@link Feature} is the
      * second kind.
      */
-    public static final McVersion OLDEST_SUPPORTED = new McVersion(1, 19, 4);
+    public static final McVersion OLDEST_SUPPORTED = new McVersion(26, 4);
 
     private final int major;
     private final int minor;

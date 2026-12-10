@@ -50,7 +50,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Drives RP Engine against a real server, with no player and no client.
+ * Drives Potato Engine against a real Paper server, with no player and no client.
  *
  * <p>One scenario per server boot, named by {@code -Drpengine.it=<name>} —
  * several of the things worth checking are only true on the run AFTER the one

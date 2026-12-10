@@ -81,8 +81,11 @@ class BlockbenchMeshBakerTest {
         BufferedImage result = ImageIO.read(new java.io.ByteArrayInputStream(
                 baked.images().get("uv_mesh_0")));
 
-        assertEquals(source.getRGB(40, 8), result.getRGB(2, 3),
-                "the 64x64 texture UV space must not be scaled by the project's 16x16 model resolution");
+        assertEquals(64, result.getWidth(),
+                "a 64-texel UV span across four model pixels must retain its source texel density");
+        assertEquals(64, result.getHeight());
+        assertEquals(source.getRGB(40, 8), result.getRGB(40, 55),
+                "the generated plane must sample the corresponding source texel, not stretch the UV region");
     }
 
     @Test

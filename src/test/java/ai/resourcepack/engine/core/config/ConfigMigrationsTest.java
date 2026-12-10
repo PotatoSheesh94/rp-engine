@@ -125,7 +125,7 @@ class ConfigMigrationsTest {
     void windowsLineEndingsStayWindowsLineEndings() throws Exception {
         String text = "# mine\r\nhost:\r\n  port: 8181\r\n";
         String migrated = ConfigMigrations.migrate(text).text();
-        assertFalse(migrated.replace("\r\n", "").contains("\n"), "a bare \\n crept in");
+        assertFalse(migrated.replace("\r\n", "").contains("\n"), "a bare \n crept in");
         assertEquals("upload", yaml(migrated).getString("host.mode"));
     }
 
@@ -256,14 +256,14 @@ class ConfigMigrationsTest {
 
     @Test
     void migrationDisablesUpstreamTelemetryAndUpdaterDefaults() throws Exception {
-        String old = "config-version: 12\\ntelemetry:\\n  enabled: true\\nupdate-check: true\\n";
+        String old = "config-version: 12\ntelemetry:\n  enabled: true\nupdate-check: true\n";
         String migrated = ConfigMigrations.migrate(old).text();
         YamlConfiguration after = yaml(migrated);
         assertEquals(13, after.getInt("config-version"));
         assertFalse(after.getBoolean("telemetry.enabled"));
         assertFalse(after.getBoolean("update-check"));
 
-        String alreadyOff = "config-version: 12\\ntelemetry:\\n  enabled: false\\nupdate-check: false\\n";
+        String alreadyOff = "config-version: 12\ntelemetry:\n  enabled: false\nupdate-check: false\n";
         YamlConfiguration preserved = yaml(ConfigMigrations.migrate(alreadyOff).text());
         assertFalse(preserved.getBoolean("telemetry.enabled"));
         assertFalse(preserved.getBoolean("update-check"));

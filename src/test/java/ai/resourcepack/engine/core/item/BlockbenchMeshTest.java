@@ -53,14 +53,37 @@ class BlockbenchMeshTest {
                   {"uuid":"inner","name":"inner","origin":[1,0,0],"rotation":[0,0,90]}],
                  "outliner":[{"uuid":"root","children":[{"uuid":"inner","children":["mesh-a"]}]}],
                  "elements":[{"type":"mesh","uuid":"mesh-a","origin":[1,0,0],"rotation":[0,0,90],
-                   "vertices":{"v":[1,0,0]},
-                   "faces":{"f":{"vertices":["v","v","v"],"uv":{"v":[0,0]}}}}]}
+                   "vertices":{"v":[1,0,0],"v2":[2,0,0],"v3":[1,1,0]},
+                   "faces":{"f":{"vertices":["v","v2","v3"],"uv":{"v":[0,0],"v2":[1,0],"v3":[0,1]}}}}]}
                 """;
         BlockbenchMesh.Mesh mesh = BlockbenchMesh.read(JsonParser.parseString(source).getAsJsonObject()).get(0);
         BlockbenchMesh.Vec3 transformed = BlockbenchMesh.transformedVertices(mesh).get("v");
         assertEquals(0.0, transformed.x(), 1.0e-9);
         assertEquals(0.0, transformed.y(), 1.0e-9);
         assertEquals(0.0, transformed.z(), 1.0e-9);
+    }
+
+    @Test
+    void transformedTriangulationAppliesMeshAndGroupRotationsToCorners() {
+        String source = """
+                {"groups":[
+                  {"uuid":"root","name":"root","origin":[0,0,0],"rotation":[0,0,90]},
+                  {"uuid":"inner","name":"inner","origin":[1,0,0],"rotation":[0,0,90]}],
+                 "outliner":[{"uuid":"root","children":[{"uuid":"inner","children":["mesh-a"]}]}],
+                 "elements":[{"type":"mesh","uuid":"mesh-a","origin":[1,0,0],"rotation":[0,0,90],
+                   "vertices":{"v":[1,0,0],"v2":[2,0,0],"v3":[1,1,0]},
+                   "faces":{"f":{"vertices":["v","v2","v3"],
+                     "uv":{"v":[0,0],"v2":[1,0],"v3":[0,1]}}}}]}
+                """;
+        BlockbenchMesh.Mesh mesh = BlockbenchMesh.read(JsonParser.parseString(source).getAsJsonObject()).get(0);
+        BlockbenchMesh.Triangle triangle = BlockbenchMesh.triangulateTransformed(mesh).get(0);
+        assertEquals(new BlockbenchMesh.Vec3(0, 0, 0), triangle.a().position());
+        assertEquals(0.0, triangle.b().position().x(), 1.0e-9);
+        assertEquals(-1.0, triangle.b().position().y(), 1.0e-9);
+        assertEquals(1.0, triangle.c().position().x(), 1.0e-9);
+        assertEquals(0.0, triangle.c().position().y(), 1.0e-9);
+        assertEquals(new BlockbenchMesh.Uv(1, 0), triangle.b().uv());
+        assertEquals("mesh-a", triangle.meshUuid());
     }
 
     @Test

@@ -200,6 +200,27 @@ public final class BlockbenchMesh {
         return Collections.unmodifiableMap(result);
     }
 
+    /**
+     * Triangulates a mesh and applies its element and outliner transforms to
+     * every triangle corner. UVs, texture slots, winding, and source identity
+     * are retained. This is the geometry-ready form for render encoders.
+     */
+    public static List<Triangle> triangulateTransformed(Mesh mesh) {
+        if (mesh == null) return List.of();
+        Map<String, Vec3> positions = transformedVertices(mesh);
+        List<Triangle> result = new ArrayList<>();
+        for (Triangle triangle : triangulate(mesh)) {
+            result.add(new Triangle(triangle.meshUuid(), triangle.groupUuid(), triangle.texture(),
+                    transformed(triangle.a(), positions), transformed(triangle.b(), positions),
+                    transformed(triangle.c(), positions)));
+        }
+        return List.copyOf(result);
+    }
+
+    private static Corner transformed(Corner corner, Map<String, Vec3> positions) {
+        return new Corner(corner.vertex(), positions.getOrDefault(corner.vertex(), corner.position()), corner.uv());
+    }
+
     private static Vec3 add(Vec3 a, Vec3 b) {
         return new Vec3(a.x() + b.x(), a.y() + b.y(), a.z() + b.z());
     }

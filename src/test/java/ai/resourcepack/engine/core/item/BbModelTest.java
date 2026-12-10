@@ -310,8 +310,22 @@ class BbModelTest {
         }
         assertEquals(planeCount, groupedElements.size(),
                 "every generated plane must remain attached to its source outliner bone");
-        assertTrue(ai.resourcepack.engine.core.model.ModelRigs.compute("mypack:mailbox", model).isPresent(),
-                "the mailbox's mesh planes and keyframes must enter the display rig");
+        var rig = ai.resourcepack.engine.core.model.ModelRigs.compute("mypack:mailbox", model).orElseThrow();
+        assertTrue(rig != null, "the mailbox's mesh planes and keyframes must enter the display rig");
+        var closeSettings = ai.resourcepack.engine.api.AnimationSettings.of(
+                ai.resourcepack.engine.api.AnimationSettings.Mode.ONCE, 0, 0, 0);
+        ai.resourcepack.engine.core.model.ModelRigs.apply(rig, Map.of("animation.close", closeSettings));
+        JsonObject close = null;
+        for (var raw : rig.animations()) {
+            JsonObject animation = raw.getAsJsonObject();
+            if ("animation.close".equals(animation.get("name").getAsString())) {
+                close = animation;
+                break;
+            }
+        }
+        assertNotNull(close);
+        assertEquals("once", close.get("mode").getAsString(),
+                "the storage definition can make the close animation a one-shot");
     }
 
     @Test

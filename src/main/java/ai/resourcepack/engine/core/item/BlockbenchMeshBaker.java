@@ -238,8 +238,10 @@ final class BlockbenchMeshBaker {
 
     private static BufferedImage rasterize(PlaneGroup group, Plane plane, BufferedImage source,
                                            UvSize uvSize) {
-        double density = Math.max(1.0, Math.max(source.getWidth() / (double) uvSize.width(),
-                source.getHeight() / (double) uvSize.height()));
+        double density = textureDensity(group, source, uvSize);
+        if (!Double.isFinite(density) || density <= 0.0) {
+            density = 1.0;
+        }
         // Cap both dimensions with one shared scale so large planes keep
         // their aspect ratio instead of being independently squashed.
         density = Math.min(density, MAX_TEXTURE_EDGE / Math.max(plane.width(), plane.height()));
@@ -271,6 +273,51 @@ final class BlockbenchMeshBaker {
             }
         }
         return output;
+    }
+
+    /**
+     * Source texels per model pixel, derived from the actual UV mapping.
+     *
+     * <p>Using only sourceWidth / uvWidth assumes one UV unit per model
+     * pixel. Blockbench meshes routinely map a much larger or smaller UV
+     * rectangle onto a face, so that assumption stretched texture islands
+     * across the generated plane. Measure both UV axes against the projected
+     * triangle axes instead, taking the highest density needed by any face
+     * sharing this plane.
+     */
+    private static double textureDensity(PlaneGroup group, BufferedImage source, UvSize uvSize) {
+        double scaleU = source.getWidth() / (double) Math.max(1, uvSize.width());
+        double scaleV = source.getHeight() / (double) Math.max(1, uvSize.height());
+        double density = 0.0;
+        for (ProjectedTriangle triangle : group.triangles) {
+            Point2 a = triangle.a();
+            Point2 b = triangle.b();
+            Point2 c = triangle.c();
+            double dx1 = b.x() - a.x();
+            double dy1 = b.y() - a.y();
+            double dx2 = c.x() - a.x();
+            double dy2 = c.y() - a.y();
+            double determinant = dx1 * dy2 - dx2 * dy1;
+            if (Math.abs(determinant) < EPSILON) continue;
+
+            BlockbenchMesh.Triangle sourceTriangle = triangle.source();
+            BlockbenchMesh.Uv ua = uv(sourceTriangle.a().uv(), 0, 0);
+            BlockbenchMesh.Uv ub = uv(sourceTriangle.b().uv(), uvSize.width(), 0);
+            BlockbenchMesh.Uv uc = uv(sourceTriangle.c().uv(), 0, uvSize.height());
+            double du1 = ub.u() - ua.u();
+            double dv1 = ub.v() - ua.v();
+            double du2 = uc.u() - ua.u();
+            double dv2 = uc.v() - ua.v();
+
+            double duDx = (du1 * dy2 - du2 * dy1) / determinant;
+            double duDy = (dx1 * du2 - dx2 * du1) / determinant;
+            double dvDx = (dv1 * dy2 - dv2 * dy1) / determinant;
+            double dvDy = (dx1 * dv2 - dx2 * dv1) / determinant;
+
+            density = Math.max(density, Math.hypot(duDx * scaleU, dvDx * scaleV));
+            density = Math.max(density, Math.hypot(duDy * scaleU, dvDy * scaleV));
+        }
+        return Math.max(1.0, density);
     }
 
     private static double[] barycentric(double x, double y, Point2 a, Point2 b, Point2 c) {

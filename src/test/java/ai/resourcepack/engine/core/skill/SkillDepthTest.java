@@ -7,6 +7,8 @@ import ai.resourcepack.engine.core.content.ContentFolderLoader;
 import ai.resourcepack.engine.core.registry.ContentRegistryImpl;
 import org.bukkit.plugin.Plugin;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import ai.resourcepack.engine.test.PaperTestServer;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
@@ -24,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Phase 3 of the parity plan: threat tables, the new triggers, mob variables and the new vocabulary. */
+@ExtendWith(PaperTestServer.class)
 class SkillDepthTest {
 
     @TempDir

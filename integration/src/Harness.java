@@ -12,6 +12,7 @@ import ai.resourcepack.engine.core.liquid.LiquidBiomes;
 import ai.resourcepack.engine.core.liquid.LiquidBuckets;
 import ai.resourcepack.engine.core.liquid.LiquidPools;
 import ai.resourcepack.engine.core.liquid.Liquids;
+import ai.resourcepack.common.datapack.DataPackFolder;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -36,6 +37,7 @@ import org.bukkit.persistence.PersistentDataType;
 import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.api.chat.ClickEvent;
 import org.bukkit.plugin.java.JavaPlugin;
+import net.kyori.adventure.text.Component;
 
 import java.io.File;
 import java.lang.reflect.Field;
@@ -70,6 +72,7 @@ public final class Harness extends JavaPlugin implements Listener {
     private int failed;
     private final List<String> said = new ArrayList<>();
     private final List<BaseComponent> sentAsComponents = new ArrayList<>();
+    private final List<Component> sentAsAdventure = new ArrayList<>();
 
     private final List<ContentLoadEvent> loads = new ArrayList<>();
     private final List<ModelBindEvent> binds = new ArrayList<>();
@@ -810,6 +813,7 @@ public final class Harness extends JavaPlugin implements Listener {
     private void spawnPart(World world, Location at, String mark, String anchor) {
         world.spawn(at, ItemDisplay.class, display -> {
             display.setPersistent(true);
+            display.setItemStack(new ItemStack(Material.STONE));
             PersistentDataContainer pdc = display.getPersistentDataContainer();
             pdc.set(engineKey("model-id"), PersistentDataType.STRING, mark);
             pdc.set(engineKey("part-index"), PersistentDataType.INTEGER, 0);
@@ -863,7 +867,7 @@ public final class Harness extends JavaPlugin implements Listener {
     }
 
     private File packFolder() {
-        return new File(Bukkit.getWorlds().get(0).getWorldFolder(), "datapacks/rpengine_liquids");
+        return DataPackFolder.of(Bukkit.getWorlds().get(0), "rpengine_liquids").toFile();
     }
 
     private static File biome(File pack, String name) {
@@ -883,6 +887,25 @@ public final class Harness extends JavaPlugin implements Listener {
 
     private static ContentId id(String written) {
         return ContentId.parse(written).orElseThrow();
+    }
+
+    private List<net.kyori.adventure.text.event.ClickEvent> adventureClicks() {
+        List<net.kyori.adventure.text.event.ClickEvent> found = new ArrayList<>();
+        for (Component component : sentAsAdventure) {
+            collectAdventureClicks(component, found);
+        }
+        return found;
+    }
+
+    private static void collectAdventureClicks(Component component,
+            List<net.kyori.adventure.text.event.ClickEvent> found) {
+        net.kyori.adventure.text.event.ClickEvent click = component.style().clickEvent();
+        if (click != null) {
+            found.add(click);
+        }
+        for (Component child : component.children()) {
+            collectAdventureClicks(child, found);
+        }
     }
 
     /** The click events on whatever was last sent to the fake player. */
@@ -930,6 +953,8 @@ public final class Harness extends JavaPlugin implements Listener {
                 case "sendMessage":
                     if (args != null && args.length > 0 && args[0] instanceof String) {
                         said.add((String) args[0]);
+                    } else if (args != null && args.length > 0 && args[0] instanceof Component component) {
+                        sentAsAdventure.add(component);
                     }
                     return null;
                 case "spigot":

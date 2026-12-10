@@ -118,7 +118,7 @@ class ConfigMigrationsTest {
     @Test
     void noHostSectionGetsOne() throws Exception {
         YamlConfiguration after = yaml(ConfigMigrations.migrate("chat:\n  icons: true\n").text());
-        assertEquals("upload", after.getString("host.mode"));
+        assertEquals("same-port", after.getString("host.mode"));
         assertTrue(after.getBoolean("chat.icons"));
     }
 

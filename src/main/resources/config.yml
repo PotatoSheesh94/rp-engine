@@ -31,7 +31,7 @@ host:
   #
   #   none       Not served. The packs are still built, into the output
   #              folder, for you to host somewhere yourself.
-  mode: upload
+  mode: same-port
 
   # own-port or upload fallback. The port to listen on. 0 picks a free one,
   # which is fine for testing and no use in production because the address
@@ -54,9 +54,8 @@ pack:
   # The pack_format written into pack.mcmeta, which has to match your game
   # version or the client shows a "made for a different version" warning.
   #
-  # Leave this unset. The plugin reads your server's version and uses the
-  # right number for it, and it knows every version from 1.19.4 up to the one
-  # it was built against.
+  # Leave this unset. The plugin reads your Paper 26.4 server version and
+  # uses the matching resource-pack format automatically.
   #
   # Set it only if you are on a Minecraft newer than this build of RP Engine,
   # which the startup log will tell you about. Then update the plugin and
@@ -64,7 +63,7 @@ pack:
   # format: 46
 
   # Shown in the client's resource pack list, with the bundle name appended.
-  description: "RP Engine"
+  description: "Potato Engine"
 
   # Run each pack through PackSquash (https://packsquash.aylas.org/) before
   # players are sent it, for a smaller download. Download PackSquash for your
@@ -118,7 +117,7 @@ sync:
 edit:
   # Turn this off and /rp edit says so instead of doing anything. Worth it for
   # a server that would rather nothing here talked to the outside world.
-  enabled: true
+  enabled: false
 
   # Where the editors are. Only worth changing to point at a staging studio.
   url: "https://studio.resourcepack.ai"
@@ -138,8 +137,7 @@ distribution:
   # A restart is needed after changing this.
   mode: content
 
-# Anonymous usage counting, and the only telemetry RP Engine has. It is ON
-# unless you turn it off here.
+# Optional upstream usage telemetry. Disabled by default in Potato Engine.
 #
 # Every 30 minutes, from a background thread, it POSTs one small JSON message
 # to https://studio.resourcepack.ai/api/rp-engine/heartbeat holding three

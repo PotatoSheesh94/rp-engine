@@ -36,7 +36,7 @@ public final class McVersion implements Comparable<McVersion> {
      * than a reduced experience. Every other floor in {@link Feature} is the
      * second kind.
      */
-    public static final McVersion OLDEST_SUPPORTED = new McVersion(26, 4);
+    public static final McVersion OLDEST_SUPPORTED = new McVersion(26, 4, 0);
 
     private final int major;
     private final int minor;

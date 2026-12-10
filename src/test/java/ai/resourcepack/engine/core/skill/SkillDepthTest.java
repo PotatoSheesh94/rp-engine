@@ -5,14 +5,13 @@ import ai.resourcepack.engine.api.ContentSource;
 import ai.resourcepack.engine.api.LoadReport;
 import ai.resourcepack.engine.core.content.ContentFolderLoader;
 import ai.resourcepack.engine.core.registry.ContentRegistryImpl;
-import org.bukkit.plugin.Plugin;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockbukkit.mockbukkit.MockBukkit;
 import ai.resourcepack.engine.test.PaperTestServer;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
-import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -158,22 +157,7 @@ class SkillDepthTest {
         Files.writeString(file, text, StandardCharsets.UTF_8);
     }
 
-    /** Enough of a plugin for NamespacedKey: a name. */
-    private static Plugin plugin() {
-        return (Plugin) Proxy.newProxyInstance(SkillDepthTest.class.getClassLoader(), new Class<?>[]{Plugin.class},
-                (proxy, method, args) -> {
-                    switch (method.getName()) {
-                        case "getName":
-                            return "RPEngine";
-                        case "hashCode":
-                            return 1;
-                        case "equals":
-                            return proxy == args[0];
-                        case "toString":
-                            return "RPEngine";
-                        default:
-                            return null;
-                    }
-                });
+    private static org.bukkit.plugin.Plugin plugin() {
+        return MockBukkit.createMockPlugin("RPEngineTest" + UUID.randomUUID().toString().replace("-", ""));
     }
 }

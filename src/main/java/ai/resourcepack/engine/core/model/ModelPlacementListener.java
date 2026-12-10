@@ -1318,6 +1318,8 @@ public final class ModelPlacementListener implements Listener {
             task.cancel();
         }
         resets.clear();
+        storageByPlayer.clear();
+        storageViewers.clear();
     }
 
     // ---- storage -------------------------------------------------------
@@ -1388,7 +1390,18 @@ public final class ModelPlacementListener implements Listener {
         }
         Entity entity = Bukkit.getEntity(pieceId);
         if (animator != null && entity instanceof Interaction && entity.isValid()) {
-            animator.play((Interaction) entity, STORAGE_IDLE_ANIMATION, true);
+            // InventoryCloseEvent may run on the player's region, not the
+            // piece's, when somebody has moved away with the screen open.
+            // Return to the model's own region before touching its rig.
+            Tasks.onLater(plugin, entity, () -> {
+                if (storageViewers.containsKey(pieceId)) {
+                    return; // Somebody reopened it before this task ran.
+                }
+                Entity current = Bukkit.getEntity(pieceId);
+                if (current instanceof Interaction && current.isValid()) {
+                    animator.play((Interaction) current, STORAGE_IDLE_ANIMATION, true);
+                }
+            }, 1);
         }
     }
 

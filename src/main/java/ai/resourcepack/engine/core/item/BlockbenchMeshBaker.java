@@ -337,7 +337,12 @@ final class BlockbenchMeshBaker {
             density = Math.max(density, Math.hypot(duDx * scaleU, dvDx * scaleV));
             density = Math.max(density, Math.hypot(duDy * scaleU, dvDy * scaleV));
         }
-        return Math.max(1.0, density);
+        // Do not force one source texel per model pixel. A face can map
+        // a small UV island across a much larger surface; clamping this to
+        // 1.0 enlarges that island and produces the chunky, smeared patches
+        // seen on low-poly meshes. rasterize() already enforces a one-pixel
+        // minimum for the final image dimensions.
+        return density;
     }
 
     private static double[] barycentric(double x, double y, Point2 a, Point2 b, Point2 c) {

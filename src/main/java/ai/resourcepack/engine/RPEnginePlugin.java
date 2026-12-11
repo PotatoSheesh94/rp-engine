@@ -2761,14 +2761,27 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
      * through and nothing else, so a link to the game port reaches the proxy.
      */
     private boolean behindProxy() {
-        try {
-            if (getServer().spigot().getConfig().getBoolean("settings.bungeecord", false)) {
-                return true;
-            }
-        } catch (RuntimeException ignored) {
-            // No spigot.yml to ask.
+        // Do not call Server.spigot().getConfig(): that method is absent from
+        // the Paper 26.4 API and produces a NoSuchMethodError before this
+        // method can fall back to Paper's own configuration. Read the files
+        // directly so the same plugin binary works across Spigot/Paper API
+        // revisions.
+        java.io.File serverRoot = new java.io.File(System.getProperty("user.dir", "."));
+        java.io.File worldContainer = getServer().getWorldContainer();
+
+        java.io.File spigot = new java.io.File(serverRoot, "spigot.yml");
+        if (!spigot.isFile()) {
+            spigot = new java.io.File(worldContainer, "spigot.yml");
         }
-        java.io.File paper = new java.io.File(getServer().getWorldContainer(), "config/paper-global.yml");
+        if (spigot.isFile() && org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(spigot)
+                .getBoolean("settings.bungeecord", false)) {
+            return true;
+        }
+
+        java.io.File paper = new java.io.File(serverRoot, "config/paper-global.yml");
+        if (!paper.isFile()) {
+            paper = new java.io.File(worldContainer, "config/paper-global.yml");
+        }
         return paper.isFile() && org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(paper)
                 .getBoolean("proxies.velocity.enabled", false);
     }
@@ -3104,7 +3117,8 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         // null tells the writer this server names them instead.
         ItemAssets itemAssets = new ItemAssets(
                 compatibility.itemEra().needsNumbers() ? modelNumbers : null,
-                compatibility.has(ai.resourcepack.engine.api.Feature.ARMOUR_ART))
+                compatibility.has(ai.resourcepack.engine.api.Feature.ARMOUR_ART),
+                compatibility.version().atLeast(ai.resourcepack.engine.api.McVersion.of(1, 21, 11)))
                 .withBlockItems(blockItems)
                 .withArmor3d(parsedArmour.sets());
         PackBuilder builder = new PackBuilder(

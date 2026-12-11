@@ -73,6 +73,8 @@ public final class ItemAssets implements PackContributor {
      * be worn with vanilla art.
      */
     private final boolean armourArt;
+    /** Whether this server's clients understand native multi-axis model rotations (1.21.11+). */
+    private final boolean multiAxisRotation;
 
     /** {@code armor-art:} by item, read for this build; see {@link #readArmorArt}. */
     private final Map<ContentId, String> armorArt = new LinkedHashMap<>();
@@ -107,9 +109,18 @@ public final class ItemAssets implements PackContributor {
      *                  equipment assets, 1.21.4 and up
      */
     public ItemAssets(ModelNumbers numbers, boolean armourArt) {
+        this(numbers, armourArt, false);
+    }
+
+    /**
+     * @param multiAxisRotation whether item model elements may use the native
+     *                          x/y/z rotation fields (Minecraft 1.21.11+)
+     */
+    public ItemAssets(ModelNumbers numbers, boolean armourArt, boolean multiAxisRotation) {
         this.numbers = numbers;
         this.numbered = numbers != null;
         this.armourArt = armourArt;
+        this.multiAxisRotation = multiAxisRotation;
     }
 
     /**
@@ -1064,8 +1075,8 @@ public final class ItemAssets implements PackContributor {
      * A Blockbench project read into a Java model, its textures written and
      * the project itself dropped from the pack.
      *
-     * @return empty when there is no project by that name, or it has no cubes
-     *         (which has been reported)
+     * @return empty when there is no project by that name, or it has no convertible
+     *         cube or mesh geometry (which has been reported)
      */
     private Optional<JsonObject> convertProject(ItemInfo item, String namespace, String name, Contribution into) {
         Optional<ModelSources.Found> source = source(into, namespace, name, ".bbmodel");
@@ -1074,11 +1085,10 @@ public final class ItemAssets implements PackContributor {
         }
         String sourcePath = source.get().path();
         Optional<BbModel.Converted> converted = BbModel.convert(source.get().bytes(), namespace,
-                localName(name));
+                localName(name), multiAxisRotation);
         if (converted.isEmpty()) {
             into.error(namespace + "/items", item.id().path(),
-                    sourcePath + " has no cube geometry in it. A mesh cannot become a "
-                            + "Minecraft model; convert it to cubes in Blockbench first.");
+                    sourcePath + " has no convertible cube or mesh geometry.");
             return Optional.empty();
         }
 

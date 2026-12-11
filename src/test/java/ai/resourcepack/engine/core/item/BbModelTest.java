@@ -20,11 +20,13 @@ import java.nio.file.Path;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Reading a Blockbench save file, so nobody has to remember to export. */
@@ -49,6 +51,27 @@ class BbModelTest {
                 + "}]"
                 + extra
                 + "}";
+    }
+
+    private static String meshProject(boolean includeCube) {
+        String cube = includeCube
+                ? "{\"name\":\"body\",\"uuid\":\"cube-1\",\"from\":[4,0,4],\"to\":[12,8,12],\"faces\":{}},"
+                : "";
+        return "{"
+                + "\"resolution\":{\"width\":16,\"height\":16},"
+                + "\"textures\":[{\"name\":\"skin\",\"uuid\":\"tex-1\","
+                + "\"source\":\"data:image/png;base64," + PNG_BASE64 + "\"}],"
+                + "\"groups\":[{\"uuid\":\"bone-1\",\"name\":\"body\",\"origin\":[8,8,8]}],"
+                + "\"outliner\":[{\"uuid\":\"bone-1\",\"children\":["
+                + (includeCube ? "\"cube-1\", " : "")
+                + "\"mesh-1\"]}],"
+                + "\"elements\":[" + cube
+                + "{\"type\":\"mesh\",\"name\":\"mailbox_body\",\"uuid\":\"mesh-1\","
+                + "\"origin\":[0,0,0],\"rotation\":[0,0,0],"
+                + "\"vertices\":{\"a\":[0,0,0],\"b\":[0,4,0],\"c\":[0,0,4]},"
+                + "\"faces\":{\"face\":{\"vertices\":[\"a\",\"b\",\"c\"],"
+                + "\"uv\":{\"a\":[0,0],\"b\":[16,0],\"c\":[0,16]},\"texture\":0}}}"
+                + "]}";
     }
 
     @TempDir
@@ -191,6 +214,159 @@ class BbModelTest {
         // put an animation in the pack that no part of the model can play,
         // and a rig is built from whether any keyframe exists at all.
         assertFalse(model.has("animations"));
+    }
+
+    @Test
+    void convertsMeshOnlyProjectsIntoTexturedFreeRotationElements() {
+        BbModel.Converted converted = BbModel.convert(
+                meshProject(false).getBytes(StandardCharsets.UTF_8), "mypack", "golem").orElseThrow();
+        JsonObject model = converted.model();
+
+        assertEquals(1, model.getAsJsonArray("elements").size());
+        JsonObject element = model.getAsJsonArray("elements").get(0).getAsJsonObject();
+        assertTrue(element.has("free_rotation"));
+        assertTrue(element.getAsJsonObject("faces").has("north"));
+        assertTrue(element.getAsJsonObject("faces").has("south"));
+        assertEquals("mypack:item/golem_mesh_0",
+                model.getAsJsonObject("textures").get("mesh_0").getAsString());
+        assertTrue(converted.textures().containsKey("golem_mesh_0"));
+        assertEquals("[0]", model.getAsJsonArray("groups").get(0).getAsJsonObject()
+                .get("children").toString());
+        assertTrue(ai.resourcepack.engine.core.model.ModelRigs.compute("mypack:golem", model).isPresent(),
+                "a non-axis-aligned mesh plane must enter the existing item-display rig");
+    }
+
+    @Test
+    void modernMeshModelsCarryNativeRotationAndUsableItemDisplayTransforms() {
+        JsonObject model = BbModel.convert(meshProject(false).getBytes(StandardCharsets.UTF_8),
+                "mypack", "mailbox", true).orElseThrow().model();
+        JsonObject element = model.getAsJsonArray("elements").get(0).getAsJsonObject();
+        JsonObject rotation = element.getAsJsonObject("rotation");
+        assertNotNull(rotation);
+        assertTrue(rotation.has("x"));
+        assertTrue(rotation.has("y"));
+        assertTrue(rotation.has("z"));
+        assertEquals(element.get("free_rotation").getAsJsonObject().get("origin").toString(),
+                rotation.get("origin").toString());
+
+        JsonObject display = model.getAsJsonObject("display");
+        assertNotNull(display);
+        assertEquals(0.4f, display.getAsJsonObject("firstperson_righthand")
+                .getAsJsonArray("scale").get(0).getAsFloat(), 1.0e-6f);
+        assertEquals(0.375f, display.getAsJsonObject("thirdperson_righthand")
+                .getAsJsonArray("scale").get(0).getAsFloat(), 1.0e-6f);
+        assertTrue(display.has("gui"));
+        assertTrue(display.has("ground"));
+    }
+
+    @Test
+    void mixedCubeAndMeshProjectsKeepBothGeometryTypesInTheirBone() {
+        JsonObject model = BbModel.convert(
+                meshProject(true).getBytes(StandardCharsets.UTF_8), "mypack", "golem").orElseThrow().model();
+
+        assertEquals(2, model.getAsJsonArray("elements").size());
+        assertEquals("[0,1]", model.getAsJsonArray("groups").get(0).getAsJsonObject()
+                .get("children").toString());
+        assertTrue(model.getAsJsonArray("elements").get(1).getAsJsonObject().has("free_rotation"));
+    }
+
+    @Test
+    void meshElementsRemainAttachedToTheirAnimatedOutlinerBone() {
+        String animated = meshProject(false).replace("\"outliner\":",
+                "\"animations\":[{\"name\":\"turn\",\"length\":1,\"loop\":\"loop\","
+                        + "\"animators\":{\"bone-1\":{\"keyframes\":["
+                        + "{\"channel\":\"rotation\",\"time\":0,\"data_points\":[{\"x\":0,\"y\":0,\"z\":0}]},"
+                        + "{\"channel\":\"rotation\",\"time\":1,\"data_points\":[{\"x\":0,\"y\":90,\"z\":0}]}]}}}],"
+                        + "\"outliner\":");
+        JsonObject model = BbModel.convert(animated.getBytes(StandardCharsets.UTF_8), "mypack", "golem")
+                .orElseThrow().model();
+        var rig = ai.resourcepack.engine.core.model.ModelRigs.compute("mypack:golem", model).orElseThrow();
+        var meshPart = rig.parts().stream().filter(part -> part.elements().contains(0)).findFirst().orElseThrow();
+
+        assertTrue(meshPart.program().stream().anyMatch(step -> "g:0".equals(step.target())),
+                "the mesh's generated element index must remain attached to its source bone");
+    }
+
+    @Test
+    void realMailboxFixtureImportsAllMeshesBonesAndPlayableAnimations() throws IOException {
+        byte[] source;
+        try (var input = getClass().getResourceAsStream("/fixtures/blue-low-poly-mail-box.bbmodel")) {
+            assertNotNull(input);
+            source = input.readAllBytes();
+        }
+        JsonObject project = com.google.gson.JsonParser.parseString(
+                new String(source, StandardCharsets.UTF_8)).getAsJsonObject();
+        List<BlockbenchMesh.Mesh> meshes = BlockbenchMesh.read(project);
+        assertEquals(3, meshes.size(), "the fixture has body, door and handle meshes");
+        int triangleCount = meshes.stream().mapToInt(mesh -> BlockbenchMesh.triangulate(mesh).size()).sum();
+        assertEquals(4, project.getAsJsonArray("animations").size());
+
+        BbModel.Converted converted = BbModel.convert(source, "mypack", "mailbox").orElseThrow();
+        JsonObject model = converted.model();
+        int planeCount = model.getAsJsonArray("elements").size();
+        assertTrue(planeCount > 0);
+        assertTrue(planeCount < triangleCount,
+                "coplanar mesh triangles should be combined into shared display planes");
+        assertEquals(4, model.getAsJsonArray("animations").size(),
+                "the valid empty standby animation must remain available as the rig's resting loop");
+        JsonObject standby = null;
+        for (var raw : model.getAsJsonArray("animations")) {
+            JsonObject animation = raw.getAsJsonObject();
+            if ("animation.standby".equals(animation.get("name").getAsString())) {
+                standby = animation;
+                break;
+            }
+        }
+        assertNotNull(standby, "the mailbox's standby animation must survive conversion");
+        assertTrue(standby.get("loop").getAsBoolean());
+        assertEquals("loop", standby.getAsJsonArray("triggers").get(0)
+                .getAsJsonObject().get("type").getAsString());
+        assertEquals(2, standby.getAsJsonObject("animators").size(),
+                "empty animators still identify the two valid mailbox bones");
+        assertTrue(converted.textures().size() > 1, "the original texture and baked plane textures are exported");
+
+        java.util.Set<Integer> groupedElements = new java.util.HashSet<>();
+        for (var group : model.getAsJsonArray("groups")) {
+            for (var child : group.getAsJsonObject().getAsJsonArray("children")) {
+                groupedElements.add(child.getAsInt());
+            }
+        }
+        assertEquals(planeCount, groupedElements.size(),
+                "every generated plane must remain attached to its source outliner bone");
+        var rig = ai.resourcepack.engine.core.model.ModelRigs.compute("mypack:mailbox", model).orElseThrow();
+        assertNotNull(rig, "the mailbox's mesh planes and keyframes must enter the display rig");
+        JsonObject close = null;
+        for (var raw : rig.animations()) {
+            JsonObject animation = raw.getAsJsonObject();
+            if ("animation.close".equals(animation.get("name").getAsString())) {
+                close = animation;
+                break;
+            }
+        }
+        assertNotNull(close);
+        assertEquals("once", close.get("mode").getAsString(),
+                "the conventional storage close animation must play once by default");
+    }
+
+    @Test
+    void realMailboxFixtureWritesMeshTexturesAndDisplayPartModels() throws IOException {
+        byte[] source;
+        try (var input = getClass().getResourceAsStream("/fixtures/blue-low-poly-mail-box.bbmodel")) {
+            assertNotNull(input);
+            source = input.readAllBytes();
+        }
+        write("mypack/assets/models/mailbox.bbmodel", new String(source, StandardCharsets.UTF_8));
+        write("mypack/items/mailbox.yml", "mailbox:\n  material: PAPER\n  model: mailbox\n");
+
+        Map<String, byte[]> entries = zip();
+        assertTrue(entries.containsKey("assets/mypack/models/item/mailbox.json"));
+        assertTrue(entries.containsKey("assets/mypack/textures/item/mailbox.png"));
+        assertTrue(entries.keySet().stream().anyMatch(path ->
+                path.matches("assets/mypack/textures/item/mailbox_mesh_[0-9]+\\.png")));
+        assertTrue(entries.keySet().stream().anyMatch(path ->
+                path.matches("assets/mypack/models/item/mailbox__part[0-9]+\\.json")));
+        assertTrue(entries.keySet().stream().anyMatch(path ->
+                path.matches("assets/mypack/items/mailbox__part[0-9]+\\.json")));
     }
 
     @Test
@@ -471,6 +647,23 @@ class BbModelTest {
 
         assertFalse(model.has("groups"));
         assertFalse(model.has("animations"));
+    }
+
+    @Test
+    void aMeshOnlyBlockbenchProjectWritesItsRigPartAssets() throws IOException {
+        write("mypack/assets/models/golem.bbmodel", meshProject(false));
+        write("mypack/items/statues.yml", "golem:\n  material: PAPER\n  model: golem\n");
+
+        Map<String, byte[]> entries = zip();
+
+        assertTrue(entries.containsKey("assets/mypack/models/item/golem.json"));
+        assertTrue(entries.containsKey("assets/mypack/textures/item/golem_mesh_0.png"));
+        assertTrue(entries.containsKey("assets/mypack/models/item/golem__part0.json"));
+        assertTrue(entries.containsKey("assets/mypack/items/golem__part0.json"));
+        String partModel = text(entries, "assets/mypack/models/item/golem__part0.json");
+        assertFalse(partModel.contains("free_rotation"),
+                "the client receives ordinary model elements, not the server-only rig extension");
+        assertTrue(partModel.contains("mesh_0"), "the part keeps its generated mesh texture reference");
     }
 
     @Test

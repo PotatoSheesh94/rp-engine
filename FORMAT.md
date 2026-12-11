@@ -104,10 +104,21 @@ Given `held:`, the picture is drawn exactly as it is. Without it, a tool whose
 picture is drawn the mirror way round (handle bottom right) is turned for the
 hand automatically.
 
-What a `.bbmodel` loses on the way in, because the format cannot express it:
-meshes (convert them to cubes first), and rotations beyond one axis at one of
--45, -22.5, 0, 22.5, 45 degrees. Animations are carried through untouched;
-nothing plays them yet.
+What a `.bbmodel` does on the way in:
+
+- Cubes become ordinary model elements, with vanilla's single-axis rotation
+  limits of -45, -22.5, 0, 22.5 or 45 degrees.
+- Mesh faces are triangulated and baked into UV-resampled, alpha-masked plane
+  elements. The item-display rig supplies each plane's full 3D orientation, so
+  mesh-only and mixed cube/mesh projects do not need to be rebuilt as cubes.
+- Bone groups and keyframes are converted into the engine's display rig and
+  play when the model is placed. Full mesh orientation and animation are
+  applied by that rig; a held or inventory item uses the static item model and
+  does not run the display rig.
+
+Coplanar triangles that share a texture are merged into one display plane.
+Different planes and non-coplanar surfaces need separate parts, so very dense
+meshes can still use more display entities than a cube model.
 
 Bare texture paths inside it (`item/sword`) are rewritten into your namespace;
 one that already carries a namespace (`minecraft:item/stick`) is left exactly

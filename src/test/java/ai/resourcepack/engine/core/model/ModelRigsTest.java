@@ -2,6 +2,7 @@ package ai.resourcepack.engine.core.model;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import ai.resourcepack.engine.api.BoneBehaviour;
 
 import org.junit.jupiter.api.Test;
 
@@ -56,6 +57,19 @@ class ModelRigsTest {
         return model("{\"elements\":[" + cube(0) + "," + cube(4) + "," + cube(8) + "],"
                 + "\"groups\":[" + bone("arm", 6, "0") + "," + bone("still", 0, "2") + "],"
                 + "\"animations\":[" + animation(rotate("g:0")) + "]}");
+    }
+
+    @Test
+    void aFreelyRotatedElementInAStillBoneKeepsItsBoneBehaviourAndLineage() {
+        JsonObject source = model("{\"elements\":[{\"from\":[0,0,0],\"to\":[4,4,4],"
+                + "\"free_rotation\":{\"origin\":[2,2,2],\"angles\":[0,45,0]},\"faces\":{}}],"
+                + "\"groups\":[" + bone("hi_head", 8, "0") + "]}");
+        ModelRigs.Part part = ModelRigs.compute("mypack:head", source).orElseThrow().parts().get(0);
+
+        assertEquals("hi_head", part.bone());
+        assertEquals(BoneBehaviour.HEAD_INHERITED, part.behaviour());
+        assertEquals(List.of("hi_head"), part.lineage());
+        assertTrue(part.program().stream().anyMatch(step -> step.rotate() != null));
     }
 
     // ---- when there is nothing to move ---------------------------------

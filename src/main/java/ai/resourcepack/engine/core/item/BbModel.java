@@ -24,10 +24,11 @@ import java.util.Set;
  * build error rather than a model, every time, for ever. Reading the save file
  * directly removes the step.
  *
- * <p><strong>Scope, deliberately the same as studio's:</strong> cubic
- * elements, per-face UVs scaled from the project's texture resolution into
- * Minecraft's 0–16 space, and single-axis rotations snapped to the angles
- * Minecraft actually allows. Meshes are dropped.
+ * <p><strong>Scope:</strong> cubic elements retain their ordinary vanilla
+ * conversion. Meshes are triangulated into alpha-masked plane carriers with
+ * per-corner UVs; the existing item-display rig applies each plane's full 3D
+ * orientation. This avoids requiring a client shader or asking authors to
+ * rebuild meshes as cubes.
  *
  * <p><strong>Bones and animations come out too</strong>, which is the whole
  * reason a hand-authored model can move at all. Blockbench's Java export
@@ -107,6 +108,11 @@ public final class BbModel {
      *         convertible geometry in it
      */
     public static Optional<Converted> convert(byte[] source, String namespace, String name) {
+        return convert(source, namespace, name, false);
+    }
+
+    public static Optional<Converted> convert(byte[] source, String namespace, String name,
+                                              boolean multiAxisRotation) {
         if (source == null || namespace == null || name == null) {
             return Optional.empty();
         }
@@ -122,17 +128,34 @@ public final class BbModel {
         }
 
         List<JsonObject> cubes = cubesOf(project);
-        if (cubes.isEmpty()) {
+        Set<String> hitbox = hitboxCubes(project);
+        List<BlockbenchMesh.Mesh> meshes = BlockbenchMesh.read(project).stream()
+                .filter(mesh -> mesh.uuid() == null || !hitbox.contains(mesh.uuid()))
+                .toList();
+        if (cubes.isEmpty() && meshes.isEmpty()) {
             return Optional.empty();
         }
 
         JsonArray rawTextures = array(project, "textures");
         Map<String, byte[]> images = new LinkedHashMap<>();
+        Map<Integer, byte[]> sourceImages = new LinkedHashMap<>();
+        Map<Integer, BlockbenchMeshBaker.UvSize> sourceUvSizes = new LinkedHashMap<>();
         List<String> slotNames = new ArrayList<>();
         for (int i = 0; i < rawTextures.size(); i++) {
             String file = name + (rawTextures.size() == 1 ? "" : "_" + i);
             slotNames.add(file);
-            decode(rawTextures.get(i)).ifPresent(png -> images.put(file, png));
+            int textureIndex = i;
+            JsonObject texture = rawTextures.get(i).isJsonObject()
+                    ? rawTextures.get(i).getAsJsonObject() : null;
+            int uvWidth = intOf(texture, "uv_width", 0);
+            int uvHeight = intOf(texture, "uv_height", 0);
+            if (uvWidth > 0 || uvHeight > 0) {
+                sourceUvSizes.put(textureIndex, new BlockbenchMeshBaker.UvSize(uvWidth, uvHeight));
+            }
+            decode(rawTextures.get(i)).ifPresent(png -> {
+                images.put(file, png);
+                sourceImages.put(textureIndex, png);
+            });
         }
 
         int resolutionWidth = 16;
@@ -144,25 +167,40 @@ public final class BbModel {
         }
 
         JsonArray elements = new JsonArray();
+        List<JsonObject> allElements = new ArrayList<>(cubes);
         for (JsonObject cube : cubes) {
             elements.add(element(cube, rawTextures, resolutionWidth, resolutionHeight));
         }
+
+        BlockbenchMeshBaker.Result meshBake = BlockbenchMeshBaker.bake(meshes, sourceImages,
+                sourceUvSizes, resolutionWidth, resolutionHeight, namespace, name, cubes.size(),
+                multiAxisRotation);
+        for (JsonObject meshElement : meshBake.elements()) {
+            elements.add(meshElement);
+            allElements.add(meshElement);
+        }
+        images.putAll(meshBake.images());
 
         JsonObject textures = new JsonObject();
         for (int i = 0; i < slotNames.size(); i++) {
             textures.addProperty(String.valueOf(i), namespace + ":item/" + slotNames.get(i));
         }
+        meshBake.textureReferences().forEach(textures::addProperty);
         if (!slotNames.isEmpty()) {
-            // Particles come off the first texture, which is what Blockbench
-            // does and what a model with no explicit particle slot needs.
             textures.addProperty("particle", namespace + ":item/" + slotNames.get(0));
+        } else if (!meshBake.textureReferences().isEmpty()) {
+            textures.addProperty("particle", meshBake.textureReferences().values().iterator().next());
+        }
+        if (elements.isEmpty()) {
+            return Optional.empty();
         }
 
         JsonObject model = new JsonObject();
         model.add("textures", textures);
         model.add("elements", elements);
+        model.add("display", defaultItemDisplay());
 
-        Groups bones = groups(project, cubes);
+        Groups bones = groups(project, allElements, meshBake.indicesByMesh());
         if (!bones.groups.isEmpty()) {
             model.add("groups", bones.groups);
         }
@@ -174,11 +212,51 @@ public final class BbModel {
     }
 
     /**
+     * Sensible vanilla item transforms for a Blockbench model with real
+     * world-space dimensions. A model without these inherits block/block's
+     * unit-scale display, which makes a 16-pixel model fill the player's view.
+     */
+    private static JsonObject defaultItemDisplay() {
+        JsonObject display = new JsonObject();
+        display.add("thirdperson_righthand", displayTransform(
+                new float[]{75, 45, 0}, new float[]{0, 2.5f, 0}, new float[]{0.375f, 0.375f, 0.375f}));
+        display.add("thirdperson_lefthand", displayTransform(
+                new float[]{75, 45, 0}, new float[]{0, 2.5f, 0}, new float[]{0.375f, 0.375f, 0.375f}));
+        display.add("firstperson_righthand", displayTransform(
+                new float[]{0, 45, 0}, new float[]{0, 0, 0}, new float[]{0.4f, 0.4f, 0.4f}));
+        display.add("firstperson_lefthand", displayTransform(
+                new float[]{0, 225, 0}, new float[]{0, 0, 0}, new float[]{0.4f, 0.4f, 0.4f}));
+        display.add("gui", displayTransform(
+                new float[]{30, 225, 0}, new float[]{0, 0, 0}, new float[]{0.625f, 0.625f, 0.625f}));
+        display.add("ground", displayTransform(
+                new float[]{0, 0, 0}, new float[]{0, 3, 0}, new float[]{0.25f, 0.25f, 0.25f}));
+        display.add("fixed", displayTransform(
+                new float[]{0, 0, 0}, new float[]{0, 0, 0}, new float[]{0.5f, 0.5f, 0.5f}));
+        return display;
+    }
+
+    private static JsonObject displayTransform(float[] rotation, float[] translation, float[] scale) {
+        JsonObject transform = new JsonObject();
+        transform.add("rotation", preciseNumbers(rotation));
+        transform.add("translation", preciseNumbers(translation));
+        transform.add("scale", preciseNumbers(scale));
+        return transform;
+    }
+
+    private static JsonArray preciseNumbers(float[] values) {
+        JsonArray out = new JsonArray();
+        for (float value : values) {
+            out.add((double) value);
+        }
+        return out;
+    }
+
+    /**
      * The outliner, flattened into the bone list a rig is built from.
      *
-     * <p>Blockbench nests; this list does not. Every named node holding cubes
-     * becomes one entry with its DIRECT cube children, which is what studio
-     * does and therefore what {@code ModelRigs} expects.
+     * <p>Blockbench nests; this list does not. Every named node holding model
+     * elements becomes one entry with its DIRECT geometry children, which is
+     * what {@code ModelRigs} expects.
      *
      * <p><strong>The list is flat and the tree is not lost</strong>: each entry
      * names its {@code parent}, and {@code ModelRigs} composes a part's whole
@@ -186,23 +264,26 @@ public final class BbModel {
      * carry the arms inside it. It was genuinely lost until 0.43.0, on both
      * sides, which is why a nested rig animated wrongly from a push too.
      *
-     * <p>Every NAMED node is a group, including one holding no cubes of its
+     * <p>Every NAMED node is a group, including one holding no geometry of its
      * own. A bone that only holds other bones is how a rig is usually built,
      * and dropping it meant its animator was skipped: animating the body
      * moved nothing.
      *
-     * <p>A cube uuid that resolves to nothing was a mesh, dropped with the
-     * geometry above. It vanishes here rather than pointing at whatever cube
-     * happens to hold that index.
+     * <p>Cube UUIDs resolve to one element index. Mesh UUIDs resolve to every
+     * generated triangle element index, so all faces remain attached to the
+     * source mesh's outliner bone.
      */
-    private static Groups groups(JsonObject project, List<JsonObject> cubes) {
-        Map<String, Integer> indexOfCube = new LinkedHashMap<>();
-        for (int i = 0; i < cubes.size(); i++) {
-            String uuid = string(cubes.get(i), "uuid");
+    private static Groups groups(JsonObject project, List<JsonObject> elements,
+                                 Map<String, List<Integer>> meshIndices) {
+        Map<String, List<Integer>> indexOfElement = new LinkedHashMap<>();
+        for (int i = 0; i < elements.size(); i++) {
+            String uuid = string(elements.get(i), "uuid");
             if (uuid != null) {
-                indexOfCube.put(uuid, i);
+                indexOfElement.computeIfAbsent(uuid, ignored -> new ArrayList<>()).add(i);
             }
         }
+        meshIndices.forEach((uuid, indices) ->
+                indexOfElement.computeIfAbsent(uuid, ignored -> new ArrayList<>()).addAll(indices));
         // Blockbench 5.0 moved the bone data out of the outliner: the outliner
         // now holds only the tree, as {uuid, children}, and the name, pivot
         // and the rest live in a top-level `groups` array keyed by the same
@@ -221,21 +302,21 @@ public final class BbModel {
             }
         }
         Groups out = new Groups();
-        walk(array(project, "outliner"), indexOfCube, boneData, out, -1);
+        walk(array(project, "outliner"), indexOfElement, boneData, out, -1);
         return out;
     }
 
     private static final class Groups {
         final JsonArray groups = new JsonArray();
-        /** Node uuid -> its index in {@link #groups}, or -1 for one that holds no cubes. */
+        /** Node uuid -> its index in {@link #groups}, or -1 for one that holds no geometry directly. */
         final Map<String, Integer> indexOfNode = new LinkedHashMap<>();
     }
 
-    private static void walk(JsonArray nodes, Map<String, Integer> indexOfCube,
+    private static void walk(JsonArray nodes, Map<String, List<Integer>> indexOfElement,
                              Map<String, JsonObject> boneData, Groups out, int parent) {
         for (JsonElement raw : nodes) {
             if (!raw.isJsonObject()) {
-                // A bare string in the outliner is a loose cube, which is
+                // A bare string in the outliner is a loose geometry element, which is
                 // already in the element list and belongs to no bone.
                 continue;
             }
@@ -245,9 +326,13 @@ public final class BbModel {
             JsonArray children = new JsonArray();
             for (JsonElement child : childNodes) {
                 if (child.isJsonPrimitive()) {
-                    Integer index = indexOfCube.get(child.getAsString());
-                    if (index != null) {
-                        children.add(index);
+                    List<Integer> indices = indexOfElement.get(child.getAsString());
+                    if (indices != null) {
+                        for (int index : indices) {
+                            if (!children.contains(new com.google.gson.JsonPrimitive(index))) {
+                                children.add(index);
+                            }
+                        }
                     }
                 }
             }
@@ -284,7 +369,7 @@ public final class BbModel {
                 // bone came next.
                 out.indexOfNode.put(uuid, -1);
             }
-            walk(childNodes, indexOfCube, boneData, out, mine);
+            walk(childNodes, indexOfElement, boneData, out, mine);
         }
     }
 
@@ -322,14 +407,14 @@ public final class BbModel {
                         continue;
                     }
                     JsonObject channels = channels(entry.getValue().getAsJsonObject());
-                    // size() rather than isEmpty(): JsonObject.isEmpty arrived
-                    // in Gson 2.11, and the Gson a server provides is the one
-                    // its Minecraft bundles — 1.19.4's is 2.10. JsonArray has
-                    // had isEmpty since well before that, so only the object
-                    // form is affected.
-                    if (channels.size() > 0) {
-                        animators.add("g:" + group, channels);
-                    }
+                    // Keep a valid bone animator even when it has no
+                    // keyframes. Blockbench uses empty animators for named
+                    // rest/standby clips; dropping the whole animation also
+                    // drops its loop trigger, so a placed rig cannot resolve
+                    // the idle animation after a one-shot finishes.
+                    // An animation whose animators all point at unknown bones
+                    // is still dropped below.
+                    animators.add("g:" + group, channels);
                 }
             }
             if (animators.size() == 0) {
@@ -337,6 +422,15 @@ public final class BbModel {
             }
 
             String mode = mode(source.get("loop"));
+            // Storage models use this conventional trio: standby loops,
+            // open reaches and holds the open pose, and close returns to rest.
+            // Blockbench commonly saves the close clip as "hold" too, because
+            // its editor cannot know that an inventory close should release
+            // it. Give the conventional close clip one-shot semantics here;
+            // an explicit place.animations override can still change it.
+            if ("animation.close".equals(name) && "hold".equals(mode)) {
+                mode = "once";
+            }
             boolean loops = "loop".equals(mode);
             JsonObject trigger = new JsonObject();
             trigger.addProperty("type", loops ? "loop" : "right_click");
@@ -452,7 +546,11 @@ public final class BbModel {
     private static boolean convertible(byte[] source) {
         try {
             JsonElement parsed = JsonParser.parseString(new String(source, StandardCharsets.UTF_8));
-            return parsed.isJsonObject() && !cubesOf(parsed.getAsJsonObject()).isEmpty();
+            if (!parsed.isJsonObject()) return false;
+            JsonObject project = parsed.getAsJsonObject();
+            Set<String> hitbox = hitboxCubes(project);
+            return !cubesOf(project).isEmpty() || BlockbenchMesh.read(project).stream()
+                    .anyMatch(mesh -> mesh.uuid() == null || !hitbox.contains(mesh.uuid()));
         } catch (RuntimeException e) {
             return false;
         }

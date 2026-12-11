@@ -95,6 +95,38 @@ class BlockbenchMeshBakerTest {
     }
 
     @Test
+    void preservesLowTexelDensityWhenSmallUvIslandCoversLargeGeometry() throws Exception {
+        String project = """
+                {"textures":[{"uuid":"tex-0"}],
+                 "elements":[{"type":"mesh","uuid":"mesh-a","origin":[0,0,0],
+                  "vertices":{"a":[0,0,0],"b":[10,0,0],"c":[10,10,0],"d":[0,10,0]},
+                  "faces":{"quad":{"vertices":["a","b","c","d"],
+                    "uv":{"a":[0,0],"b":[4,0],"c":[4,4],"d":[0,4]},"texture":0}}}]}
+                """;
+        var meshes = BlockbenchMesh.read(JsonParser.parseString(project).getAsJsonObject());
+        BufferedImage source = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < source.getHeight(); y++) {
+            for (int x = 0; x < source.getWidth(); x++) {
+                source.setRGB(x, y, 0xff000000 | (x << 16) | (y << 8));
+            }
+        }
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        ImageIO.write(source, "png", bytes);
+
+        BlockbenchMeshBaker.Result baked = BlockbenchMeshBaker.bake(
+                meshes, Map.of(0, bytes.toByteArray()),
+                Map.of(0, new BlockbenchMeshBaker.UvSize(64, 64)),
+                16, 16, "test", "sparse_uv", 0);
+        BufferedImage result = ImageIO.read(new java.io.ByteArrayInputStream(
+                baked.images().get("sparse_uv_mesh_0")));
+
+        assertEquals(4, result.getWidth(),
+                "four source texels mapped across ten model pixels must stay four texels wide");
+        assertEquals(4, result.getHeight(),
+                "the generated texture must preserve the source UV density instead of enlarging the island");
+    }
+
+    @Test
     void combinesCoplanarTrianglesIntoOneDisplayPlane() throws Exception {
         String project = """
                 {"elements":[{"type":"mesh","uuid":"mesh-a","origin":[0,0,0],

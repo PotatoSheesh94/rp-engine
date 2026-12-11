@@ -237,10 +237,18 @@ public final class BbModel {
 
     private static JsonObject displayTransform(float[] rotation, float[] translation, float[] scale) {
         JsonObject transform = new JsonObject();
-        transform.add("rotation", numbers(rotation));
-        transform.add("translation", numbers(translation));
-        transform.add("scale", numbers(scale));
+        transform.add("rotation", preciseNumbers(rotation));
+        transform.add("translation", preciseNumbers(translation));
+        transform.add("scale", preciseNumbers(scale));
         return transform;
+    }
+
+    private static JsonArray preciseNumbers(float[] values) {
+        JsonArray out = new JsonArray();
+        for (float value : values) {
+            out.add((double) value);
+        }
+        return out;
     }
 
     /**

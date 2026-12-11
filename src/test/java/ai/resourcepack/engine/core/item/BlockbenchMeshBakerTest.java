@@ -33,9 +33,15 @@ class BlockbenchMeshBakerTest {
 
         BlockbenchMeshBaker.Result baked = BlockbenchMeshBaker.bake(
                 meshes, Map.of(-1, bytes.toByteArray()), Map.of(), 16, 16,
-                "test", "mesh", 0);
+                "test", "mesh", 0, true);
         assertEquals(1, baked.elements().size());
-        var angles = baked.elements().get(0).getAsJsonObject("free_rotation").getAsJsonArray("angles");
+        var element = baked.elements().get(0);
+        var vanillaRotation = element.getAsJsonObject("rotation");
+        assertEquals(0.0, vanillaRotation.get("x").getAsDouble(), 1.0e-5);
+        assertEquals(90.0, vanillaRotation.get("y").getAsDouble(), 1.0e-5);
+        assertEquals(0.0, vanillaRotation.get("z").getAsDouble(), 1.0e-5);
+        assertEquals(element.get("from").toString(), vanillaRotation.get("origin").toString());
+        var angles = element.getAsJsonObject("free_rotation").getAsJsonArray("angles");
         Matrix4f rotation = new Matrix4f().rotateXYZ(
                 (float) Math.toRadians(angles.get(0).getAsDouble()),
                 (float) Math.toRadians(angles.get(1).getAsDouble()),

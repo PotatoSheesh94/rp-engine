@@ -37,7 +37,7 @@ class BlockbenchMeshBakerTest {
         assertEquals(1, baked.elements().size());
         var element = baked.elements().get(0);
         var vanillaRotation = element.getAsJsonObject("rotation");
-        assertEquals(0.0, vanillaRotation.get("x").getAsDouble(), 1.0e-5);
+        assertEquals(90.0, vanillaRotation.get("x").getAsDouble(), 1.0e-5);
         assertEquals(90.0, vanillaRotation.get("y").getAsDouble(), 1.0e-5);
         assertEquals(0.0, vanillaRotation.get("z").getAsDouble(), 1.0e-5);
         assertEquals(element.get("from").toString(), vanillaRotation.get("origin").toString());

@@ -108,6 +108,11 @@ public final class BbModel {
      *         convertible geometry in it
      */
     public static Optional<Converted> convert(byte[] source, String namespace, String name) {
+        return convert(source, namespace, name, false);
+    }
+
+    public static Optional<Converted> convert(byte[] source, String namespace, String name,
+                                              boolean multiAxisRotation) {
         if (source == null || namespace == null || name == null) {
             return Optional.empty();
         }
@@ -168,7 +173,8 @@ public final class BbModel {
         }
 
         BlockbenchMeshBaker.Result meshBake = BlockbenchMeshBaker.bake(meshes, sourceImages,
-                sourceUvSizes, resolutionWidth, resolutionHeight, namespace, name, cubes.size());
+                sourceUvSizes, resolutionWidth, resolutionHeight, namespace, name, cubes.size(),
+                multiAxisRotation);
         for (JsonObject meshElement : meshBake.elements()) {
             elements.add(meshElement);
             allElements.add(meshElement);
@@ -192,6 +198,7 @@ public final class BbModel {
         JsonObject model = new JsonObject();
         model.add("textures", textures);
         model.add("elements", elements);
+        model.add("display", defaultItemDisplay());
 
         Groups bones = groups(project, allElements, meshBake.indicesByMesh());
         if (!bones.groups.isEmpty()) {
@@ -202,6 +209,38 @@ public final class BbModel {
             model.add("animations", animations);
         }
         return Optional.of(new Converted(model, Map.copyOf(images)));
+    }
+
+    /**
+     * Sensible vanilla item transforms for a Blockbench model with real
+     * world-space dimensions. A model without these inherits block/block's
+     * unit-scale display, which makes a 16-pixel model fill the player's view.
+     */
+    private static JsonObject defaultItemDisplay() {
+        JsonObject display = new JsonObject();
+        display.add("thirdperson_righthand", displayTransform(
+                new float[]{75, 45, 0}, new float[]{0, 2.5f, 0}, new float[]{0.375f, 0.375f, 0.375f}));
+        display.add("thirdperson_lefthand", displayTransform(
+                new float[]{75, 45, 0}, new float[]{0, 2.5f, 0}, new float[]{0.375f, 0.375f, 0.375f}));
+        display.add("firstperson_righthand", displayTransform(
+                new float[]{0, 45, 0}, new float[]{0, 0, 0}, new float[]{0.4f, 0.4f, 0.4f}));
+        display.add("firstperson_lefthand", displayTransform(
+                new float[]{0, 225, 0}, new float[]{0, 0, 0}, new float[]{0.4f, 0.4f, 0.4f}));
+        display.add("gui", displayTransform(
+                new float[]{30, 225, 0}, new float[]{0, 0, 0}, new float[]{0.625f, 0.625f, 0.625f}));
+        display.add("ground", displayTransform(
+                new float[]{0, 0, 0}, new float[]{0, 3, 0}, new float[]{0.25f, 0.25f, 0.25f}));
+        display.add("fixed", displayTransform(
+                new float[]{0, 0, 0}, new float[]{0, 0, 0}, new float[]{0.5f, 0.5f, 0.5f}));
+        return display;
+    }
+
+    private static JsonObject displayTransform(float[] rotation, float[] translation, float[] scale) {
+        JsonObject transform = new JsonObject();
+        transform.add("rotation", numbers(rotation));
+        transform.add("translation", numbers(translation));
+        transform.add("scale", numbers(scale));
+        return transform;
     }
 
     /**

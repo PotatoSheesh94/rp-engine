@@ -98,6 +98,14 @@ final class BlockbenchMeshBaker {
                        Map<Integer, UvSize> sourceUvSizes, int resolutionWidth,
                        int resolutionHeight, String namespace,
                        String name, int firstElementIndex) {
+        return bake(meshes, sourceImages, sourceUvSizes, resolutionWidth, resolutionHeight,
+                namespace, name, firstElementIndex, false);
+    }
+
+    static Result bake(List<BlockbenchMesh.Mesh> meshes, Map<Integer, byte[]> sourceImages,
+                       Map<Integer, UvSize> sourceUvSizes, int resolutionWidth,
+                       int resolutionHeight, String namespace,
+                       String name, int firstElementIndex, boolean multiAxisRotation) {
         List<JsonObject> elements = new ArrayList<>();
         Map<String, byte[]> images = new LinkedHashMap<>();
         Map<String, String> references = new LinkedHashMap<>();
@@ -137,6 +145,18 @@ final class BlockbenchMeshBaker {
                 freeRotation.add("origin", vector(plane.origin()));
                 freeRotation.add("angles", vector(plane.angles()));
                 element.add("free_rotation", freeRotation);
+                if (multiAxisRotation) {
+                    // Minecraft 1.21.11+ supports all three Euler axes on a
+                    // vanilla model element. Keep free_rotation as RPEngine's
+                    // display-entity contract, while also writing the native
+                    // rotation so the same mesh is correct in a player's hand.
+                    JsonObject vanillaRotation = new JsonObject();
+                    vanillaRotation.add("origin", vector(plane.origin()));
+                    vanillaRotation.addProperty("x", plane.angles()[0]);
+                    vanillaRotation.addProperty("y", plane.angles()[1]);
+                    vanillaRotation.addProperty("z", plane.angles()[2]);
+                    element.add("rotation", vanillaRotation);
+                }
                 JsonObject faces = new JsonObject();
                 faces.add("north", face(key));
                 faces.add("south", face(key));

@@ -237,6 +237,29 @@ class BbModelTest {
     }
 
     @Test
+    void modernMeshModelsCarryNativeRotationAndUsableItemDisplayTransforms() {
+        JsonObject model = BbModel.convert(meshProject(false).getBytes(StandardCharsets.UTF_8),
+                "mypack", "mailbox", true).orElseThrow().model();
+        JsonObject element = model.getAsJsonArray("elements").get(0).getAsJsonObject();
+        JsonObject rotation = element.getAsJsonObject("rotation");
+        assertNotNull(rotation);
+        assertTrue(rotation.has("x"));
+        assertTrue(rotation.has("y"));
+        assertTrue(rotation.has("z"));
+        assertEquals(element.get("free_rotation").getAsJsonObject().get("origin").toString(),
+                rotation.get("origin").toString());
+
+        JsonObject display = model.getAsJsonObject("display");
+        assertNotNull(display);
+        assertEquals(0.4f, display.getAsJsonObject("firstperson_righthand")
+                .getAsJsonArray("scale").get(0).getAsFloat(), 1.0e-6f);
+        assertEquals(0.375f, display.getAsJsonObject("thirdperson_righthand")
+                .getAsJsonArray("scale").get(0).getAsFloat(), 1.0e-6f);
+        assertTrue(display.has("gui"));
+        assertTrue(display.has("ground"));
+    }
+
+    @Test
     void mixedCubeAndMeshProjectsKeepBothGeometryTypesInTheirBone() {
         JsonObject model = BbModel.convert(
                 meshProject(true).getBytes(StandardCharsets.UTF_8), "mypack", "golem").orElseThrow().model();

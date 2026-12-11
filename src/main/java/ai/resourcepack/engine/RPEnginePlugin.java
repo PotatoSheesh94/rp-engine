@@ -3117,7 +3117,8 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         // null tells the writer this server names them instead.
         ItemAssets itemAssets = new ItemAssets(
                 compatibility.itemEra().needsNumbers() ? modelNumbers : null,
-                compatibility.has(ai.resourcepack.engine.api.Feature.ARMOUR_ART))
+                compatibility.has(ai.resourcepack.engine.api.Feature.ARMOUR_ART),
+                compatibility.version().atLeast(ai.resourcepack.engine.api.McVersion.of(1, 21, 11)))
                 .withBlockItems(blockItems)
                 .withArmor3d(parsedArmour.sets());
         PackBuilder builder = new PackBuilder(

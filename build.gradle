@@ -30,17 +30,13 @@ tasks.withType(JavaCompile).configureEach {
     options.release = 17
 }
 
-// Geyser's jars are built for Java 21 and say so, which makes Gradle refuse
-// to put them on a classpath targeting 17. Both are compileOnly and only
-// GeyserBridge touches them, and that class is reached exactly once â€” behind
-// a check that Geyser-Spigot is installed, inside a catch for
-// NoClassDefFoundError. A server running Geyser is a server on Java 21 by
-// Geyser's own requirement, so the classes it needs are loadable wherever it
-// is loaded at all, and on every other server it is never loaded.
-//
-// So the constraint Gradle is enforcing here is real for Geyser and not for
-// us. Overriding it on the compile classpaths only: the bytecode this
-// produces is still 17, which is the thing that actually has to be true.
+// Paper 26.4's API is built for Java 25, and Geyser's API is built for
+// Java 21. Gradle must therefore select Java 25 variants on compile
+// classpaths even though this plugin deliberately emits Java 17 bytecode.
+// Geyser remains compileOnly and is touched only behind the runtime presence
+// check in BedrockSupport, so servers without Geyser never load those classes.
+// The class-file floor is controlled separately by options.release = 17.
+
 configurations.configureEach {
     if (name.toLowerCase().endsWith('compileclasspath')) {
         attributes {

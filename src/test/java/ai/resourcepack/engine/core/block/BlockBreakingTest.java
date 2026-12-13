@@ -27,7 +27,14 @@ class BlockBreakingTest {
     }
 
     private static ItemStack held(Material material) {
-        return material == null ? null : new ItemStack(material);
+        if (material == null) {
+            return null;
+        }
+        // Avoid Paper 26.4's registry-backed ItemStack(Material.AIR) lookup;
+        // this unit only needs the held material name.
+        return org.mockito.Mockito.mock(ItemStack.class, invocation ->
+                invocation.getMethod().getName().equals("getType")
+                        ? material : org.mockito.Answers.RETURNS_DEFAULTS.answer(invocation));
     }
 
     @Test

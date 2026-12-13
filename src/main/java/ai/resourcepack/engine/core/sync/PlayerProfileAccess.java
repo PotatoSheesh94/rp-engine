@@ -32,13 +32,17 @@ public final class PlayerProfileAccess {
             if (profile == null) {
                 return null;
             }
-            Object textures = profile.getClass().getMethod("getTextures").invoke(profile);
+            // Invoke through the public Bukkit profile interfaces rather than
+            // the server's implementation class, which may be package-private.
+            Class<?> profileApi = Class.forName("org.bukkit.profile.PlayerProfile");
+            Object textures = profileApi.getMethod("getTextures").invoke(profile);
             if (textures == null) {
                 return null;
             }
-            URL skin = (URL) textures.getClass().getMethod("getSkin").invoke(textures);
-            URL cape = (URL) textures.getClass().getMethod("getCape").invoke(textures);
-            Object model = textures.getClass().getMethod("getSkinModel").invoke(textures);
+            Class<?> texturesApi = Class.forName("org.bukkit.profile.PlayerTextures");
+            URL skin = (URL) texturesApi.getMethod("getSkin").invoke(textures);
+            URL cape = (URL) texturesApi.getMethod("getCape").invoke(textures);
+            Object model = texturesApi.getMethod("getSkinModel").invoke(textures);
             return new Textures(skin, cape, "SLIM".equals(String.valueOf(model)));
         } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
             return null;

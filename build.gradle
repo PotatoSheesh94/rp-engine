@@ -253,3 +253,10 @@ tasks.register('harnessJar', Jar) {
 ext.oldestSupportedApi = '1.19.4-R0.1-SNAPSHOT'
 
 apply from: 'gradle/oldest-api-audit.gradle'
+
+// Make the oldest-supported-server API and bytecode linkage audit part of the
+// normal verification lifecycle. A successful build must not silently ship
+// calls that only exist on the newest Paper API.
+tasks.named('check') {
+    dependsOn tasks.named('auditOldestApi')
+}

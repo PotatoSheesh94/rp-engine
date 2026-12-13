@@ -1,12 +1,14 @@
 package ai.resourcepack.engine.core.sync;
 
 import org.junit.jupiter.api.Test;
+import org.bukkit.entity.Player;
 
 import java.net.URI;
 import java.net.URL;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.mock;
 
 /**
  * The one part of {@link PlayerCape} that can be tested without a server.
@@ -41,6 +43,12 @@ class PlayerCapeTest {
     @Test
     void nothingToReport() {
         assertNull(PlayerCape.hashOf((URL) null));
+    }
+
+    @Test
+    void profileLookupIsOptionalAndUnresolvedProfilesAreHarmless() {
+        assertNull(PlayerProfileAccess.read(null));
+        assertNull(PlayerProfileAccess.read(mock(Player.class)));
     }
 
     /**

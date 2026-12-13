@@ -1,8 +1,7 @@
 package ai.resourcepack.engine.core.emote;
 
 import org.bukkit.entity.Player;
-import org.bukkit.profile.PlayerProfile;
-import org.bukkit.profile.PlayerTextures;
+import ai.resourcepack.engine.core.sync.PlayerProfileAccess;
 
 /**
  * Which arm width a player is actually wearing, off their live game profile.
@@ -35,11 +34,9 @@ final class SkinModel {
     static String of(Player player) {
         if (player == null) return null;
         try {
-            PlayerProfile profile = player.getPlayerProfile();
-            if (profile == null) return null;
-            PlayerTextures textures = profile.getTextures();
-            if (textures == null || textures.isEmpty()) return null;
-            return textures.getSkinModel() == PlayerTextures.SkinModel.SLIM ? SLIM : WIDE;
+            PlayerProfileAccess.Textures textures = PlayerProfileAccess.read(player);
+            if (textures == null || textures.skin() == null) return null;
+            return textures.slim() ? SLIM : WIDE;
         } catch (RuntimeException | LinkageError e) {
             // A server old enough to lack the profile API, or a profile
             // implementation that throws on an unresolved skin: the manifest's

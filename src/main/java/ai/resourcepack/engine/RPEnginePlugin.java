@@ -2762,7 +2762,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
      */
     private boolean behindProxy() {
         // Read the config file directly. Paper 26.4 removed Spigot#getConfig
-        // and deprecated Server#spigot(), while this setting remains in the
+        // and deprecated Spigot server accessor, while this setting remains in the
         // standard spigot.yml file across Bukkit, Spigot and Paper.
         java.io.File spigot = new java.io.File(getServer().getWorldContainer(), "spigot.yml");
         if (spigot.isFile() && org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(spigot)

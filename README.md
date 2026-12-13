@@ -110,7 +110,7 @@ cancelling one actually prevents.
 ./gradlew build
 ```
 
-The jar lands in `build/libs/`. The project uses Gradle 9.9.3 and JDK 25
+The jar lands in `build/libs/`. The project uses Gradle 9.9.4 and JDK 25
 to compile and test against the latest Paper 26.4 API:
 
 ```bash

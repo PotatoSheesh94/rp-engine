@@ -38,7 +38,7 @@ tasks.withType(JavaCompile).configureEach {
 // The class-file floor is controlled separately by options.release = 17.
 
 configurations.configureEach {
-    if (name.toLowerCase().endsWith('compileclasspath')) {
+    if (name.toLowerCase().endsWith('classpath')) {
         attributes {
             attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 25)
         }

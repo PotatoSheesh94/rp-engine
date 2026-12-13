@@ -38,6 +38,9 @@ tasks.withType(JavaCompile).configureEach {
 // The class-file floor is controlled separately by options.release = 17.
 
 configurations.configureEach {
+    // Resolve dynamic Paper builds and changing API snapshots afresh on every CI build.
+    resolutionStrategy.cacheDynamicVersionsFor 0, 'seconds'
+    resolutionStrategy.cacheChangingModulesFor 0, 'seconds'
     if (name.toLowerCase().endsWith('classpath')) {
         attributes {
             attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 25)

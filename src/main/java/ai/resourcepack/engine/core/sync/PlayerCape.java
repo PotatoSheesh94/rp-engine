@@ -1,8 +1,7 @@
 package ai.resourcepack.engine.core.sync;
 
 import org.bukkit.entity.Player;
-import org.bukkit.profile.PlayerProfile;
-import org.bukkit.profile.PlayerTextures;
+
 
 import java.net.URL;
 
@@ -53,11 +52,8 @@ public final class PlayerCape {
     public static String hashOf(Player player) {
         if (player == null) return null;
         try {
-            PlayerProfile profile = player.getPlayerProfile();
-            if (profile == null) return null;
-            PlayerTextures textures = profile.getTextures();
-            if (textures == null) return null;
-            return hashOf(textures.getCape());
+            PlayerProfileAccess.Textures textures = PlayerProfileAccess.read(player);
+            return textures == null ? null : hashOf(textures.cape());
         } catch (RuntimeException | LinkageError e) {
             return null;
         }

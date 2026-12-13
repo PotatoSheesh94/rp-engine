@@ -19,10 +19,15 @@
 
 configurations {
     oldestApi
+    auditAsm
 }
 
 dependencies {
     oldestApi "org.spigotmc:spigot-api:${oldestSupportedApi}"
+    // Keep the audit's bytecode parser independent of Shadow's internal
+    // classloader. Shadow 9 no longer exposes ASM through its plugin loader.
+    auditAsm 'org.ow2.asm:asm:9.11.1'
+    auditAsm 'org.ow2.asm:asm-tree:9.11.1'
 }
 
 tasks.register('auditOldestApi') {
@@ -126,11 +131,14 @@ tasks.register('auditOldestApi') {
 // PlaceholderAPI, netty...) are not its business and are skipped. Classes in
 // version-arms.txt (and their nested classes) are exempt, as above.
 //
-// ASM comes from the shadow plugin's classloader, which already carries it, so
-// the build needs no new dependency (and nothing new to fetch offline).
+// ASM is an explicit audit-only dependency. Do not rely on Shadow's private
+// plugin classloader: newer Shadow releases no longer expose ASM there.
 // ---------------------------------------------------------------------------
 ext.linkageOffenders = { List<String> exempt ->
-    def loader = shadowJar.getClass().classLoader
+    def loader = new java.net.URLClassLoader(
+            configurations.auditAsm.files.collect { it.toURI().toURL() } as URL[],
+            this.class.classLoader
+    )
     def ClassReader = loader.loadClass('org.objectweb.asm.ClassReader')
     def ClassNode = loader.loadClass('org.objectweb.asm.tree.ClassNode')
     def Type = loader.loadClass('org.objectweb.asm.Type')
@@ -281,6 +289,7 @@ ext.linkageOffenders = { List<String> exempt ->
         }
     }
     found.keySet().each { k -> found[k] = found[k].unique() }
+    loader.close()
     found
 }
 

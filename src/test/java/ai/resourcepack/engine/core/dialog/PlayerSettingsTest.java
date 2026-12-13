@@ -64,6 +64,7 @@ class PlayerSettingsTest {
     private static final Plugin PLUGIN = (Plugin) Proxy.newProxyInstance(Plugin.class.getClassLoader(),
             new Class<?>[]{Plugin.class}, (proxy, method, args) -> switch (method.getName()) {
                 case "getName", "toString" -> "RPEngine";
+                case "namespace" -> "rpengine";
                 case "hashCode" -> 1;
                 case "equals" -> proxy == args[0];
                 default -> null;

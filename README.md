@@ -64,7 +64,7 @@ talked to the outside world. Everything else works exactly the same.
 - **Minecraft 1.19.4 or newer.** The floor is where display entities arrived;
   a placed model is one, so there is no reduced version of the feature below
   it and the plugin refuses to start rather than half-work.
-- **Java 17 or newer**, which is what a 1.19.4 server already runs on.
+- **Java 17 or newer** for the plugin bytecode. Paper 26.4 itself requires Java 25; the engine is compiled against its API with JDK 25 but still emits Java 17 bytecode.
 - Spigot, Paper, or any fork of either.
 
 Everything between 1.19.4 and current works, degrading feature by feature
@@ -110,19 +110,19 @@ cancelling one actually prevents.
 ./gradlew build
 ```
 
-The jar lands in `build/libs/`. Gradle 8.10.2 needs a JDK it can run on —
-17 or 21 both work, 24 does not. If your default `java` is newer:
+The jar lands in `build/libs/`. The project uses Gradle 9.9.3 and JDK 25
+to compile and test against the latest Paper 26.4 API:
 
 ```bash
-JAVA_HOME=/path/to/jdk-21 ./gradlew build
+./gradlew clean build
 ```
 
-That is separate from the bytecode the jar ships, which is Java 17 and is set
-by a toolchain Gradle downloads on its own.
-
-`./gradlew auditOldestApi` compiles against the oldest supported Spigot API
-and is what stops a new call quietly raising the 1.19.4 floor. Run it before
-opening a pull request that touches a Bukkit call.
+The compiler uses the Paper 26.4 API, but the shipped plugin bytecode remains
+Java 17 so the engine's 1.19.4 runtime floor is preserved. The oldest-API
+source and bytecode-linkage audit runs automatically as part of Gradle's
+normal `check` lifecycle. It compiles against Spigot 1.19.4 and checks the
+shaded JAR for newer Bukkit references that were not isolated behind a
+version-specific implementation.
 
 `integration/` is a second plugin that drives this one against a real Paper
 server; `node integration/run.mjs` runs it. Several defects have been caught

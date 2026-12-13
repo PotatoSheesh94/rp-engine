@@ -2762,11 +2762,22 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
      */
     private boolean behindProxy() {
         try {
-            if (getServer().spigot().getConfig().getBoolean("settings.bungeecord", false)) {
+            // Spigot#getConfig was removed from the Paper 26.4 API. Keep the
+            // legacy path reflective so the same Java 17 bytecode still runs
+            // on older Bukkit/Spigot servers.
+            Object spigot = getServer().spigot();
+            Object config = spigot.getClass().getMethod("getConfig").invoke(spigot);
+            if (config instanceof org.bukkit.configuration.ConfigurationSection section
+                    && section.getBoolean("settings.bungeecord", false)) {
                 return true;
             }
-        } catch (RuntimeException ignored) {
-            // No spigot.yml to ask.
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+            // Paper 26.4 no longer exposes Spigot#getConfig.
+        }
+        java.io.File spigotFile = new java.io.File(getServer().getWorldContainer(), "spigot.yml");
+        if (spigotFile.isFile() && org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(spigotFile)
+                .getBoolean("settings.bungeecord", false)) {
+            return true;
         }
         java.io.File paper = new java.io.File(getServer().getWorldContainer(), "config/paper-global.yml");
         return paper.isFile() && org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(paper)

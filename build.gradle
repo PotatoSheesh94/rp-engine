@@ -97,25 +97,25 @@ dependencies {
     // PlaceholderAPI. compileOnly for the same reason Geyser is: a server
     // without it must load this plugin normally, so every reference to it is
     // behind Placeholders, which registers only when the class is there.
-    compileOnly 'me.clip:placeholderapi:2.11.6'
+    compileOnly 'me.clip:placeholderapi:2.12.3'
 
     // MythicMobs. compileOnly for the same reason as the other two.
-    compileOnly 'io.lumine:Mythic-Dist:5.12.1'
+    compileOnly 'io.lumine:Mythic-Dist:5.14.0'
 
     // WorldGuard. compileOnly, same as the rest.
-    compileOnly 'com.sk89q.worldguard:worldguard-bukkit:7.0.9'
+    compileOnly 'com.sk89q.worldguard:worldguard-bukkit:7.0.21'
 
     // Citizens. compileOnly, same as the rest.
     // transitive = false: Citizens pulls a library loader that is not on any
     // repository we can reach, and none of it is needed to compile against a
     // Trait. The classes come from the server's own Citizens at runtime.
-    compileOnly('net.citizensnpcs:citizens-main:2.0.35-SNAPSHOT') { transitive = false }
+    compileOnly('net.citizensnpcs:citizens-main:2.0.45-SNAPSHOT') { transitive = false }
 
     // Netty, for serving packs on the game port (SamePortServer). compileOnly:
     // at runtime the classes are the server's own, the same ones its network
     // listener is made of, which is the whole point.
-    compileOnly 'io.netty:netty-transport:4.2.7.Final'
-    compileOnly 'io.netty:netty-handler:4.2.7.Final'
+    compileOnly 'io.netty:netty-transport:4.2.22.Final'
+    compileOnly 'io.netty:netty-handler:4.2.22.Final'
 
     compileOnly 'org.geysermc.geyser:api:2.11.0-SNAPSHOT'
     compileOnly 'org.geysermc.geyser:core:2.11.0-SNAPSHOT'
@@ -123,7 +123,7 @@ dependencies {
     // The websocket client for studio pairing. Shaded, so a server owner still
     // installs one jar, and relocated so this plugin cannot be the reason
     // another plugin's copy of it stops working.
-    implementation 'org.java-websocket:Java-WebSocket:1.5.7'
+    implementation 'org.java-websocket:Java-WebSocket:1.6.0'
 
     // TOML, for content files written in it. night-config rather than tomlj:
     // tomlj is a full TOML 1.0 implementation that drags in the ANTLR runtime,

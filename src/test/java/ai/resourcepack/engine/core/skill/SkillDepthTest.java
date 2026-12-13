@@ -162,6 +162,8 @@ class SkillDepthTest {
                     switch (method.getName()) {
                         case "getName":
                             return "RPEngine";
+                        case "namespace":
+                            return "rpengine";
                         case "hashCode":
                             return 1;
                         case "equals":

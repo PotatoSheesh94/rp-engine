@@ -4,8 +4,7 @@ import ai.resourcepack.common.scheduler.Tasks;
 import ai.resourcepack.engine.core.pack.Images;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
-import org.bukkit.profile.PlayerProfile;
-import org.bukkit.profile.PlayerTextures;
+import ai.resourcepack.engine.core.sync.PlayerProfileAccess;
 
 import java.io.File;
 import java.io.IOException;
@@ -135,9 +134,8 @@ public final class SkinCache {
         String capeUrl;
         String variant;
         try {
-            PlayerProfile profile = player.getPlayerProfile();
-            PlayerTextures textures = profile == null ? null : profile.getTextures();
-            URL skin = textures == null ? null : textures.getSkin();
+            PlayerProfileAccess.Textures textures = PlayerProfileAccess.read(player);
+            URL skin = textures == null ? null : textures.skin();
             if (skin == null) {
                 // An offline-mode server, or a Bedrock player whose skin has
                 // not resolved: nothing to fetch, and the default rig is the
@@ -145,10 +143,9 @@ public final class SkinCache {
                 return Noticed.SETTLED;
             }
             url = skin.toString();
-            URL cape = textures.getCape();
+            URL cape = textures.cape();
             capeUrl = cape == null ? "" : cape.toString();
-            variant = textures.getSkinModel() == PlayerTextures.SkinModel.SLIM
-                    ? RigGeometry.SLIM : RigGeometry.WIDE;
+            variant = textures.slim() ? RigGeometry.SLIM : RigGeometry.WIDE;
         } catch (RuntimeException | LinkageError e) {
             return Noticed.SETTLED;
         }

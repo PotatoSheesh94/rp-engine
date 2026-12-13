@@ -2761,21 +2761,11 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
      * through and nothing else, so a link to the game port reaches the proxy.
      */
     private boolean behindProxy() {
-        try {
-            // Spigot#getConfig was removed from the Paper 26.4 API. Keep the
-            // legacy path reflective so the same Java 17 bytecode still runs
-            // on older Bukkit/Spigot servers.
-            Object spigot = getServer().spigot();
-            Object config = spigot.getClass().getMethod("getConfig").invoke(spigot);
-            if (config instanceof org.bukkit.configuration.ConfigurationSection section
-                    && section.getBoolean("settings.bungeecord", false)) {
-                return true;
-            }
-        } catch (ReflectiveOperationException | RuntimeException ignored) {
-            // Paper 26.4 no longer exposes Spigot#getConfig.
-        }
-        java.io.File spigotFile = new java.io.File(getServer().getWorldContainer(), "spigot.yml");
-        if (spigotFile.isFile() && org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(spigotFile)
+        // Read the config file directly. Paper 26.4 removed Spigot#getConfig
+        // and deprecated Server#spigot(), while this setting remains in the
+        // standard spigot.yml file across Bukkit, Spigot and Paper.
+        java.io.File spigot = new java.io.File(getServer().getWorldContainer(), "spigot.yml");
+        if (spigot.isFile() && org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(spigot)
                 .getBoolean("settings.bungeecord", false)) {
             return true;
         }

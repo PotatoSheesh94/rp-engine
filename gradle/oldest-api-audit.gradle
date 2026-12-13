@@ -46,7 +46,7 @@ tasks.register('auditOldestApi') {
         // class present in both resolves to the old copy.
         def classpath = (configurations.oldestApi.files as List) +
                 (sourceSets.main.compileClasspath.files as List)
-                        .findAll { !it.name.startsWith('spigot-api') }
+                        .findAll { !it.name.startsWith('spigot-api') && !it.name.startsWith('paper-api') }
 
         def sources = fileTree('src/main/java').matching { include '**/*.java' }.files as List
 

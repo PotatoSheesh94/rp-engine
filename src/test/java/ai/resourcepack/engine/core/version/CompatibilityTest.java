@@ -62,6 +62,7 @@ class CompatibilityTest {
         assertEquals(22, PackFormats.forVersion(McVersion.of(1, 20, 4)).orElseThrow());
         assertEquals(32, PackFormats.forVersion(McVersion.of(1, 20, 5)).orElseThrow());
         assertEquals(46, PackFormats.forVersion(McVersion.of(1, 21, 4)).orElseThrow());
+        assertEquals(104, PackFormats.forVersion(McVersion.of(26, 4)).orElseThrow());
         assertEquals(64, PackFormats.forVersion(McVersion.of(1, 21, 7)).orElseThrow());
     }
 
@@ -127,8 +128,8 @@ class CompatibilityTest {
     void aCurrentServerIsMissingNothingAndSaysNothing() {
         // The report is silent when there is nothing to say. A plugin that
         // prints a paragraph every start teaches people to skip its output.
-        Compatibility current = Compatibility.of(McVersion.of(26, 2));
-        assertEquals(88, current.packFormat());
+        Compatibility current = Compatibility.of(McVersion.of(26, 4));
+        assertEquals(104, current.packFormat());
         assertTrue(current.missing().isEmpty());
         assertTrue(current.report().isEmpty());
     }
@@ -188,9 +189,12 @@ class CompatibilityTest {
         // the release Studio looks a pack up by, nor of what the engine gates on.
         assertEquals("1.21.8", Compatibility.releaseOf("1.21.8-R0.1-SNAPSHOT"));
         assertEquals("26.3", Compatibility.releaseOf("26.3.build.12-stable"));
+        assertEquals("26.4", Compatibility.releaseOf("26.4.build.1-alpha"));
         assertEquals("26.2", Compatibility.releaseOf("26.2.build.133-stable"));
         assertEquals("1.21.9", Compatibility.releaseOf("1.21.9-pre2"));
         assertEquals(McVersion.of(26, 3), McVersion.parse(Compatibility.releaseOf("26.3.build.12-stable")).orElseThrow());
+        assertEquals(McVersion.of(26, 4), McVersion.parse(Compatibility.releaseOf("26.4.build.1-alpha")).orElseThrow());
         assertTrue(PackFormats.forVersion(McVersion.of(26, 3)).isPresent(), "no pack format covers 26.3");
+        assertTrue(PackFormats.forVersion(McVersion.of(26, 4)).isPresent(), "no pack format covers 26.4");
     }
 }
